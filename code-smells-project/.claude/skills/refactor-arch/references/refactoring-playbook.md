@@ -1,0 +1,560 @@
+# Playbook de Refatoração (Fase 3)
+
+Padrões concretos de transformação, um por anti-pattern do catálogo. Cada padrão traz **antes/depois**. Os exemplos usam Python/Flask e Node/Express; para outra stack, aplique a mesma ideia com a API equivalente.
+
+Princípios:
+- Prefira a **stdlib e o que o framework já traz** (Werkzeug, `crypto` do Node) a novas dependências.
+- Preserve o **contrato HTTP** (rotas, chaves do JSON, status de sucesso).
+- Uma transformação por vez; rode/importe após cada uma.
+
+| ID | Padrão | Corrige |
+|---|---|---|
+| P-01 | Queries parametrizadas | AP-01 |
+| P-02 | Configuração externalizada | AP-02 |
+| P-03 | Decompor God Class em camadas MVC | AP-03 |
+| P-04 | Hash de senha seguro | AP-04 |
+| P-05 | Serialização segura e logs sem dados sensíveis | AP-05 |
+| P-06 | Remover/proteger endpoints perigosos; autenticação real | AP-06, AP-10 |
+| P-07 | Eliminar N+1 | AP-11 |
+| P-08 | Error handler centralizado | AP-12 |
+| P-09 | Extrair regra de negócio para controllers/services | AP-07 |
+| P-10 | Callbacks → async/await com transação | AP-09 |
+| P-11 | Injeção de dependência no lugar de estado global | AP-08 |
+| P-12 | Modernizar APIs deprecated | AP-14 |
+| P-13 | Constantes e enums | AP-16 |
+| P-14 | Logging estruturado | AP-17 |
+| P-15 | Validação e serialização centralizadas | AP-13, AP-15 |
+| P-16 | Limpeza: nomes, imports, estilo | AP-18 |
+
+---
+
+## P-01 — Queries parametrizadas
+
+**Antes (Python):**
+```python
+cursor.execute("SELECT * FROM usuarios WHERE email = '" + email + "' AND senha = '" + senha + "'")
+query += " AND (nome LIKE '%" + termo + "%')"
+```
+**Depois:**
+```python
+cursor.execute("SELECT * FROM usuarios WHERE email = ?", (email,))
+
+clauses, params = ["1=1"], []
+if termo:
+    clauses.append("(nome LIKE ? OR descricao LIKE ?)")
+    params += [f"%{termo}%", f"%{termo}%"]
+if categoria:
+    clauses.append("categoria = ?")
+    params.append(categoria)
+cursor.execute(f"SELECT * FROM produtos WHERE {' AND '.join(clauses)}", params)  # só fragmentos fixos são interpolados
+```
+**Node:**
+```js
+// Antes
+db.run(`DELETE FROM users WHERE id = ${id}`);
+// Depois
+await db.run('DELETE FROM users WHERE id = ?', [id]);
+```
+
+## P-02 — Configuração externalizada
+
+**Antes:**
+```python
+app.config["SECRET_KEY"] = "minha-chave-super-secreta-123"
+app.run(host="0.0.0.0", port=5000, debug=True)
+```
+**Depois — `src/config/settings.py`:**
+```python
+import os
+import secrets
+import logging
+
+logger = logging.getLogger(__name__)
+
+def _secret_key() -> str:
+    key = os.environ.get("SECRET_KEY")
+    if not key:
+        key = secrets.token_hex(32)  # efêmero: sessões não sobrevivem a restart
+        logger.warning("SECRET_KEY não definida; usando chave aleatória temporária.")
+    return key
+
+class Settings:
+    SECRET_KEY = _secret_key()
+    DEBUG = os.environ.get("FLASK_DEBUG", "0") == "1"
+    HOST = os.environ.get("HOST", "127.0.0.1")
+    PORT = int(os.environ.get("PORT", "5000"))
+    DATABASE_PATH = os.environ.get("DATABASE_PATH", "loja.db")
+    ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN")  # sem default: rotas admin ficam fechadas
+```
+**Node — `src/config/index.js`:**
+```js
+// Antes
+const config = { dbPass: "senha_super_secreta_prod_123", paymentGatewayKey: "pk_live_123", port: 3000 };
+// Depois
+const config = Object.freeze({
+  port: Number(process.env.PORT) || 3000,
+  dbPath: process.env.DB_PATH || ':memory:',
+  paymentGatewayKey: process.env.PAYMENT_GATEWAY_KEY || '', // sem default real
+  adminToken: process.env.ADMIN_TOKEN || '',
+});
+module.exports = config;
+```
+Crie `.env.example` listando as variáveis **sem valores reais**. Se o projeto usa `python-dotenv`/`dotenv`, carregue-o no composition root.
+
+## P-03 — Decompor God Class em camadas MVC
+
+**Antes (`AppManager.js`):** uma classe que abre o banco, cria tabelas, faz seed, registra rotas e implementa checkout/relatório.
+
+**Depois:**
+```js
+// src/database/connection.js — só conexão
+// src/database/schema.js     — CREATE TABLE + seed
+// src/models/courseModel.js
+const findActiveById = (db, id) => db.get('SELECT * FROM courses WHERE id = ? AND active = 1', [id]);
+module.exports = { findActiveById };
+
+// src/controllers/checkoutController.js — fluxo do caso de uso
+async function checkout(deps, input) {
+  const course = await courseModel.findActiveById(deps.db, input.courseId);
+  if (!course) throw new NotFoundError('Curso não encontrado');
+  // ... regras, pagamento, transação
+}
+
+// src/routes/checkoutRoutes.js — só HTTP
+router.post('/api/checkout', async (req, res, next) => {
+  try {
+    const result = await checkoutController.checkout(deps, mapCheckoutBody(req.body));
+    res.status(200).json(result);
+  } catch (err) { next(err); }
+});
+
+// src/app.js — composition root
+const app = express();
+app.use(express.json());
+app.use(createCheckoutRoutes(deps));
+app.use(errorHandler);
+```
+Python segue a mesma divisão: `models/` (funções/classes de acesso a dados por entidade), `controllers/` (casos de uso), `views/` (Blueprints), `app.py` com `create_app()`.
+
+## P-04 — Hash de senha seguro
+
+**Antes:**
+```python
+self.password = hashlib.md5(pwd.encode()).hexdigest()
+```
+```js
+function badCrypto(pwd) { /* base64 em loop */ }
+```
+**Depois (Python, Werkzeug já vem com Flask):**
+```python
+from werkzeug.security import generate_password_hash, check_password_hash
+
+def set_password(self, pwd: str) -> None:
+    self.password = generate_password_hash(pwd)          # scrypt/pbkdf2 com salt
+
+def check_password(self, pwd: str) -> bool:
+    return check_password_hash(self.password, pwd)
+```
+**Depois (Node, stdlib):**
+```js
+const crypto = require('crypto');
+function hashPassword(pwd) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(pwd, salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+}
+function verifyPassword(pwd, stored) {
+  const [salt, hash] = stored.split(':');
+  const candidate = crypto.scryptSync(pwd, salt, 64);
+  return crypto.timingSafeEqual(candidate, Buffer.from(hash, 'hex'));
+}
+```
+Senhas em texto plano no banco/seed: gere o hash no seed; o login passa a comparar via `check_password_hash`, nunca no `WHERE`.
+
+## P-05 — Serialização segura e logs sem dados sensíveis
+
+**Antes:**
+```python
+def to_dict(self):
+    return {'id': self.id, 'email': self.email, 'password': self.password}
+```
+```js
+console.log(`Processando cartão ${cc} na chave ${config.paymentGatewayKey}`);
+```
+**Depois:**
+```python
+def to_dict(self):
+    return {'id': self.id, 'name': self.name, 'email': self.email, 'role': self.role}
+```
+```js
+logger.info(`Processando pagamento do cartão final ${card.slice(-4)}`);
+```
+Endpoints de health devolvem só status/contagens — nunca `secret_key`, caminhos ou flags de debug.
+
+## P-06 — Remover/proteger endpoints perigosos; autenticação real
+
+**Antes:**
+```python
+@app.route("/admin/query", methods=["POST"])
+def executar_query():
+    cursor.execute(request.get_json()["sql"])
+```
+**Depois:** remova a execução de SQL arbitrário (registre a remoção no relatório final). Rotas administrativas legítimas ficam atrás de um middleware:
+```python
+# src/middlewares/auth.py
+from functools import wraps
+from flask import request
+from hmac import compare_digest
+from src.config.settings import Settings
+from src.middlewares.error_handler import UnauthorizedError
+
+def require_admin(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        token = request.headers.get("X-Admin-Token", "")
+        if not Settings.ADMIN_TOKEN or not compare_digest(token, Settings.ADMIN_TOKEN):
+            raise UnauthorizedError("Acesso administrativo requer X-Admin-Token válido")
+        return fn(*args, **kwargs)
+    return wrapper
+```
+```js
+// src/middlewares/auth.js
+const crypto = require('crypto');
+module.exports = (config) => (req, res, next) => {
+  const token = Buffer.from(req.get('X-Admin-Token') || '');
+  const expected = Buffer.from(config.adminToken || '');
+  if (!expected.length || token.length !== expected.length || !crypto.timingSafeEqual(token, expected)) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  next();
+};
+```
+Token falso (`'fake-jwt-token-' + id`) → token assinado com HMAC do `SECRET_KEY` (`itsdangerous.URLSafeTimedSerializer` no Flask; `crypto.createHmac` no Node) mantendo a chave `token` na resposta.
+
+## P-07 — Eliminar N+1
+
+**Antes (SQL cru):**
+```python
+for row in pedidos:
+    cursor2.execute("SELECT * FROM itens_pedido WHERE pedido_id = " + str(row["id"]))
+    for item in cursor2.fetchall():
+        cursor3.execute("SELECT nome FROM produtos WHERE id = " + str(item["produto_id"]))
+```
+**Depois:**
+```python
+rows = db.execute("""
+    SELECT p.id, p.usuario_id, p.status, p.total, p.criado_em,
+           i.produto_id, i.quantidade, i.preco_unitario, pr.nome AS produto_nome
+    FROM pedidos p
+    LEFT JOIN itens_pedido i ON i.pedido_id = p.id
+    LEFT JOIN produtos pr    ON pr.id = i.produto_id
+    WHERE (? IS NULL OR p.usuario_id = ?)
+    ORDER BY p.id
+""", (usuario_id, usuario_id)).fetchall()
+# agrupe em Python por p.id para montar o mesmo JSON de antes
+```
+**ORM (SQLAlchemy):**
+```python
+# Antes: User.query.get(t.user_id) dentro do loop
+tasks = db.session.execute(
+    db.select(Task).options(joinedload(Task.user), joinedload(Task.category))
+).scalars().all()
+```
+**Contagens por enum:**
+```python
+# Antes: um .count() por status
+counts = dict(db.session.execute(db.select(Task.status, func.count()).group_by(Task.status)).all())
+```
+
+## P-08 — Error handler centralizado
+
+**Antes:** `try/except Exception as e: return jsonify({"erro": str(e)}), 500` em cada função.
+
+**Depois (Flask):**
+```python
+# src/middlewares/error_handler.py
+import logging
+from flask import jsonify
+
+logger = logging.getLogger(__name__)
+
+class AppError(Exception):
+    status_code = 400
+    def __init__(self, message, status_code=None):
+        super().__init__(message)
+        self.message = message
+        if status_code:
+            self.status_code = status_code
+
+class ValidationError(AppError): status_code = 400
+class UnauthorizedError(AppError): status_code = 401
+class NotFoundError(AppError): status_code = 404
+class ConflictError(AppError): status_code = 409
+
+def register_error_handlers(app, error_key="erro"):
+    @app.errorhandler(AppError)
+    def handle_app_error(err):
+        return jsonify({error_key: err.message, "sucesso": False}), err.status_code
+
+    @app.errorhandler(404)
+    def handle_404(_):
+        return jsonify({error_key: "Recurso não encontrado"}), 404
+
+    @app.errorhandler(Exception)
+    def handle_unexpected(err):
+        logger.exception("Erro não tratado")
+        return jsonify({error_key: "Erro interno"}), 500
+```
+Use a chave de erro do contrato original (`"erro"` ou `"error"`) e o mesmo envelope.
+
+**Express:**
+```js
+// src/middlewares/errorHandler.js
+module.exports = (err, req, res, next) => {
+  const status = err.statusCode || 500;
+  if (status >= 500) console.error(err); // ou logger
+  res.status(status).send(status >= 500 ? 'Erro interno' : err.message); // mantenha o formato original (texto/JSON)
+};
+```
+
+## P-09 — Extrair regra de negócio para controllers/services
+
+**Antes (rota/model com regra):**
+```python
+def relatorio_vendas():
+    ...
+    if faturamento > 10000: desconto = faturamento * 0.1
+    elif faturamento > 5000: desconto = faturamento * 0.05
+```
+```python
+@app.route('/pedidos', methods=['POST'])
+def criar_pedido():
+    ...
+    print("ENVIANDO EMAIL: ...")
+```
+**Depois:**
+```python
+# src/controllers/relatorio_controller.py
+from src.config.settings import DISCOUNT_TIERS   # [(10000, 0.10), (5000, 0.05), (1000, 0.02)]
+
+def calcular_desconto(faturamento: float) -> float:
+    for limite, taxa in DISCOUNT_TIERS:
+        if faturamento > limite:
+            return faturamento * taxa
+    return 0.0
+
+def relatorio_vendas(db):
+    stats = pedido_model.estatisticas(db)      # model só consulta
+    desconto = calcular_desconto(stats["faturamento"])
+    return {...}
+
+# src/controllers/pedido_controller.py
+def criar_pedido(db, notifier, dados):
+    validar_pedido(dados)
+    resultado = pedido_model.criar(db, dados["usuario_id"], dados["itens"])
+    notifier.pedido_criado(resultado["pedido_id"], dados["usuario_id"])
+    return resultado
+```
+
+## P-10 — Callbacks → async/await com transação
+
+**Antes:**
+```js
+db.get(sqlA, [a], (err, x) => {
+  db.run(sqlB, [b], function (err) {
+    db.run(sqlC, [this.lastID], (err) => { res.json(...) });
+  });
+});
+```
+**Depois:**
+```js
+// src/database/connection.js
+const sqlite3 = require('sqlite3');
+function open(path) {
+  const raw = new sqlite3.Database(path);
+  return {
+    raw,
+    run: (sql, params = []) => new Promise((resolve, reject) =>
+      raw.run(sql, params, function (err) { err ? reject(err) : resolve({ lastID: this.lastID, changes: this.changes }); })),
+    get: (sql, params = []) => new Promise((resolve, reject) =>
+      raw.get(sql, params, (err, row) => (err ? reject(err) : resolve(row)))),
+    all: (sql, params = []) => new Promise((resolve, reject) =>
+      raw.all(sql, params, (err, rows) => (err ? reject(err) : resolve(rows)))),
+    async transaction(work) {
+      await this.run('BEGIN');
+      try { const r = await work(); await this.run('COMMIT'); return r; }
+      catch (e) { await this.run('ROLLBACK'); throw e; }
+    },
+  };
+}
+
+// controller
+const enrollmentId = await db.transaction(async () => {
+  const { lastID } = await enrollmentModel.create(db, userId, course.id);
+  await paymentModel.create(db, lastID, course.price, 'PAID');
+  await auditModel.log(db, `Checkout curso ${course.id} por ${userId}`);
+  return lastID;
+});
+```
+**Python (sqlite3):** `with conn:` faz commit/rollback automático; com SQLAlchemy, uma única `db.session.commit()` e `rollback()` no handler de erro.
+
+## P-11 — Injeção de dependência no lugar de estado global
+
+**Antes:**
+```python
+db_connection = None
+def get_db():
+    global db_connection
+    if db_connection is None:
+        db_connection = sqlite3.connect(db_path, check_same_thread=False)
+```
+```js
+let globalCache = {}; let totalRevenue = 0;
+module.exports = { globalCache, totalRevenue };
+```
+**Depois (Flask — conexão por request):**
+```python
+from flask import g, current_app
+
+def get_db():
+    if "db" not in g:
+        g.db = sqlite3.connect(current_app.config["DATABASE_PATH"])
+        g.db.row_factory = sqlite3.Row
+    return g.db
+
+def close_db(_exc=None):
+    db = g.pop("db", None)
+    if db is not None:
+        db.close()
+
+def init_app(app):
+    app.teardown_appcontext(close_db)
+```
+**Depois (Node — dependências criadas no composition root):**
+```js
+// src/app.js
+function createApp({ db, config, cache = new Map() }) {
+  const deps = { db, config, cache };
+  const app = express();
+  app.use(express.json());
+  app.use(createCheckoutRoutes(deps));
+  app.use(errorHandler);
+  return app;
+}
+```
+Serviços (notificação, pagamento) também são instanciados uma vez no composition root e passados aos controllers.
+
+## P-12 — Modernizar APIs deprecated
+
+| Antes | Depois |
+|---|---|
+| `datetime.utcnow()` | `datetime.now(timezone.utc)` (ou helper `utcnow()` em um módulo, se o banco guarda datetime naïve: `datetime.now(timezone.utc).replace(tzinfo=None)`) |
+| `Task.query.get(task_id)` | `db.session.get(Task, task_id)` |
+| `Task.query.get_or_404(id)` | `db.get_or_404(Task, id)` |
+| `type(tags) == list` | `isinstance(tags, list)` |
+| `new Buffer(x)` | `Buffer.from(x)` |
+| callbacks `sqlite3` | wrapper com Promises (P-10) |
+| `var` / `self = this` | `const`/`let` e arrow functions |
+
+**Exemplo:**
+```python
+# Antes
+created_at = db.Column(db.DateTime, default=datetime.utcnow)
+task = Task.query.get(task_id)
+# Depois
+from src.utils.time import utcnow   # def utcnow(): return datetime.now(timezone.utc).replace(tzinfo=None)
+created_at = db.Column(db.DateTime, default=utcnow)
+task = db.session.get(Task, task_id)
+```
+Mantenha o formato serializado das datas igual ao original (comparar com a baseline).
+
+## P-13 — Constantes e enums
+
+**Antes:**
+```python
+if novo_status not in ["pendente", "aprovado", "enviado", "entregue", "cancelado"]:
+if len(password) < 4:
+```
+**Depois:**
+```python
+# src/config/constants.py
+PEDIDO_STATUS = ("pendente", "aprovado", "enviado", "entregue", "cancelado")
+MIN_PASSWORD_LENGTH = 4
+# uso
+if novo_status not in PEDIDO_STATUS:
+if len(password) < MIN_PASSWORD_LENGTH:
+```
+Não altere os **valores** das regras (isso mudaria o contrato) — só dê nome a eles. Se uma regra é insegura (ex.: senha mínima de 4), registre no relatório como recomendação.
+
+## P-14 — Logging estruturado
+
+**Antes:**
+```python
+print("ERRO: " + str(e))
+print("ENVIANDO EMAIL: Pedido " + str(pid))
+```
+**Depois:**
+```python
+import logging
+logger = logging.getLogger(__name__)
+
+logger.exception("Falha ao criar pedido")
+logger.info("Notificação de pedido %s enfileirada", pid)
+```
+Configure o logging uma vez no composition root (`logging.basicConfig(level=...)`). Node: um `src/utils/logger.js` mínimo sobre `console` com nível, ou a lib já presente no projeto.
+
+## P-15 — Validação e serialização centralizadas
+
+**Antes:** mesmas checagens copiadas em `criar_produto` e `atualizar_produto`; o mesmo dict de `Task` montado em 4 rotas; cálculo de "overdue" repetido.
+
+**Depois:**
+```python
+# src/controllers/validators.py
+def validar_produto(dados):
+    if not dados:
+        raise ValidationError("Dados inválidos")
+    for campo, msg in (("nome", "Nome é obrigatório"), ("preco", "Preço é obrigatório"), ("estoque", "Estoque é obrigatório")):
+        if campo not in dados:
+            raise ValidationError(msg)
+    ...
+    return ProdutoInput(...)
+
+# models/task.py — uma única fonte de verdade
+def to_dict(self, include_relations=False):
+    data = {..., "overdue": self.is_overdue()}
+    if include_relations:
+        data["user_name"] = self.user.name if self.user else None
+    return data
+```
+Mantenha as **mensagens de erro e a ordem das checagens** originais para não mudar respostas.
+
+## P-16 — Limpeza: nomes, imports, estilo
+
+**Antes:**
+```js
+let u = req.body.usr; let e = req.body.eml; let cc = req.body.card;
+```
+```python
+import os, sys, json, datetime   # só datetime é usado
+def is_admin(self):
+    if self.role == 'admin':
+        return True
+    else:
+        return False
+```
+**Depois:**
+```js
+const { usr: name, eml: email, pwd: password, c_id: courseId, card } = req.body; // contrato externo preservado
+```
+```python
+from datetime import datetime
+def is_admin(self) -> bool:
+    return self.role == "admin"
+```
+Remova arquivos legados substituídos (ex.: `controllers.py` antigo, `AppManager.js`, `utils.js`) depois que nada mais os importa.
+
+---
+
+## Ordem recomendada de aplicação
+
+1. P-02 (config) → 2. P-11 (conexão/deps) → 3. P-01, P-04, P-05 (models seguros) → 4. P-07, P-10 (dados eficientes e transacionais) → 5. P-09, P-15 (controllers) → 6. P-03 (rotas finas + composition root) → 7. P-08, P-06 (middlewares) → 8. P-12, P-13, P-14, P-16 (modernização e limpeza) → 9. Validação.
