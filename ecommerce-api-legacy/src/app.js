@@ -1,14 +1,29 @@
-const express = require('express');
-const AppManager = require('./AppManager');
-const { config } = require('./utils');
+// Entry point (npm start): composition root.
+const config = require('./config');
+const { createLogger } = require('./utils/logger');
+const { openDatabase } = require('./database/connection');
+const { initDatabase } = require('./database/schema');
+const { createPaymentService } = require('./services/paymentService');
+const { createApp } = require('./server');
 
-const app = express();
-app.use(express.json());
+async function main() {
+    const logger = createLogger(config.logLevel);
+    if (!config.adminToken) {
+        logger.warn('ADMIN_TOKEN não definido; rotas administrativas responderão 401.');
+    }
 
-const manager = new AppManager();
-manager.initDb();
-manager.setupRoutes(app);
+    const db = openDatabase(config.dbPath);
+    await initDatabase(db);
 
-app.listen(config.port, () => {
-    console.log(`Frankenstein LMS rodando na porta ${config.port}...`);
+    const paymentService = createPaymentService({ config, logger });
+    const app = createApp({ db, config, logger, paymentService });
+
+    app.listen(config.port, () => {
+        logger.info(`LMS API rodando na porta ${config.port}`);
+    });
+}
+
+main().catch((err) => {
+    console.error('Falha ao iniciar a aplicação:', err);
+    process.exit(1);
 });
