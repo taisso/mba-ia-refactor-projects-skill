@@ -446,3 +446,71 @@ A skill deve atingir os seguintes mínimos em **todos os 3 projetos**:
 - **Projetos diferentes exigem adaptação** — a Fase 3 de um projeto já parcialmente organizado não vai ter as mesmas transformações de um monolito. Sua skill deve se adaptar ao contexto.
 - **Pedir confirmação na Fase 2 é obrigatório** — o humano deve revisar o relatório antes de qualquer modificação.
 - **Consulte as referências do curso** — revise a documentação oficial da ferramenta escolhida e os materiais das aulas para relembrar a estrutura e anatomia de uma skill.
+---
+
+# Documentação da Entrega
+
+## A) Análise Manual
+
+Análise feita lendo o código dos três projetos antes de criar a skill. A severidade segue a escala definida acima (CRITICAL → LOW). As respostas dos endpoints **antes** da refatoração estão registradas em `reports/evidence/baseline-project-{1,2,3}.txt`.
+
+### Projeto 1 — `code-smells-project` (Python/Flask, API de E-commerce)
+
+| # | Severidade | Problema | Local | Por que é relevante |
+|---|---|---|---|---|
+| 1 | CRITICAL | SQL Injection — queries montadas por concatenação de strings (inclusive no login) | `models.py:28,48,58,92,110,127,174,280,291` | Qualquer campo de entrada permite ler/alterar/apagar o banco; o login pode ser burlado com `' OR '1'='1`. |
+| 2 | CRITICAL | Endpoint que executa SQL arbitrário e reset do banco sem autenticação | `app.py:47-78` | Qualquer cliente HTTP pode apagar ou exfiltrar todos os dados. |
+| 3 | CRITICAL | `SECRET_KEY` hardcoded, `DEBUG=True` e o segredo **devolvido** pelo `/health` | `app.py:7-8,88`, `controllers.py:284-289` | Segredo versionado e exposto publicamente; debug em produção expõe o console do Werkzeug. |
+| 4 | CRITICAL | Senhas em texto plano no banco e retornadas em `GET /usuarios` | `database.py:76-78`, `models.py:83,99` | Vazamento direto de credenciais de todos os usuários. |
+| 5 | HIGH | Sem separação de camadas — `models.py` mistura acesso a dados, regra de negócio e serialização de 4 domínios | `models.py:1-314` | Impossível testar isoladamente; qualquer mudança afeta todos os domínios. |
+| 6 | HIGH | Conexão global mutável compartilhada entre threads (`check_same_thread=False`) | `database.py:4-10` | Estado global, acoplamento e risco de concorrência. |
+| 7 | HIGH | Regra de negócio (faixas de desconto) dentro da camada de dados | `models.py:256-262` | Regra de domínio escondida em query helper, sem reuso nem teste. |
+| 8 | MEDIUM | Queries N+1 ao listar pedidos (1 query por pedido + 1 por item) | `models.py:171-233` | Degrada linearmente com o volume de pedidos. |
+| 9 | MEDIUM | Validação de produto duplicada em criar/atualizar | `controllers.py:24-96` | Regras divergem com o tempo (atualizar não valida categoria nem tamanho do nome). |
+| 10 | MEDIUM | `except Exception` em todo controller devolvendo `str(e)` ao cliente; sem handler central | `controllers.py` (todas as funções) | Vaza detalhes internos e repete tratamento de erro em ~20 lugares. |
+| 11 | MEDIUM | Criação de pedido sem transação atômica (estoque e itens atualizados em passos soltos) | `models.py:133-169` | Falha no meio deixa pedido inconsistente. |
+| 12 | LOW | `print` como logging e notificações simuladas com `print` | `controllers.py:8,57,208-210,248-250` | Sem níveis, sem destino configurável; notificação acoplada ao controller. |
+| 13 | LOW | Magic numbers e listas soltas (faixas 10000/5000/1000, 0.1/0.05/0.02, categorias e status válidos) | `models.py:257-262`, `controllers.py:52,242` | Regras implícitas e espalhadas, difíceis de alterar. |
+| 14 | LOW | Serialização de linha repetida manualmente em cada função | `models.py:12-21,31-40,304-313` | Duplicação e código verboso. |
+
+### Projeto 2 — `ecommerce-api-legacy` (Node.js/Express, LMS com checkout)
+
+| # | Severidade | Problema | Local | Por que é relevante |
+|---|---|---|---|---|
+| 1 | CRITICAL | God Class — `AppManager` cria o banco, o schema, o seed, registra rotas e contém toda a regra de negócio | `src/AppManager.js:1-141` | Violação total de separação de responsabilidades; nada é testável isoladamente. |
+| 2 | CRITICAL | Credenciais de banco e chave de pagamento `pk_live` hardcoded | `src/utils.js:1-7` | Segredos de produção versionados no repositório. |
+| 3 | CRITICAL | Número do cartão e chave do gateway impressos no log | `src/AppManager.js:45` | Violação de PCI-DSS; dados sensíveis em logs (confirmado no boot da baseline). |
+| 4 | CRITICAL | "Hash" de senha caseiro baseado em base64 (reversível, sem salt) | `src/utils.js:17-23`, `src/AppManager.js:68` | Senhas recuperáveis em caso de vazamento. |
+| 5 | HIGH | Estado global mutável exportado (`globalCache`, `totalRevenue`) | `src/utils.js:9-10,25` | Estado compartilhado implícito; `totalRevenue` é exportado por valor e nunca atualizado. |
+| 6 | HIGH | Checkout com callbacks aninhados e sem transação (matrícula pode ficar sem pagamento) | `src/AppManager.js:37-77` | Callback hell; falha parcial deixa dados inconsistentes. |
+| 7 | HIGH | Rotas administrativas e de exclusão sem autenticação; delete deixa matrículas/pagamentos órfãos | `src/AppManager.js:80,131-136` | Qualquer um apaga usuários e vê o faturamento. |
+| 8 | MEDIUM | N+1 dentro de `forEach` aninhado no relatório financeiro | `src/AppManager.js:89-127` | 2 queries por matrícula; contador manual de pendências é frágil. |
+| 9 | MEDIUM | Validação mínima de entrada e erros respondidos como texto solto (sem JSON nem handler central) | `src/AppManager.js:35,38,41,51,55` | Contrato de erro inconsistente para os clientes. |
+| 10 | MEDIUM | API deprecated/legada — callbacks do `sqlite3` em vez de `async/await` | `src/AppManager.js:37-136` | Padrão obsoleto que impede try/catch e transações legíveis. |
+| 11 | LOW | Nomes crípticos (`u`, `e`, `p`, `cid`, `cc`, `usr`, `eml`, `c_id`) | `src/AppManager.js:29-33` | Leitura e manutenção difíceis. |
+| 12 | LOW | `const self = this` e `let` onde caberia `const`; `console.log` como logging | `src/AppManager.js:26,29-33,45` | Estilo pré-ES6 e logs sem nível. |
+
+### Projeto 3 — `task-manager-api` (Python/Flask + SQLAlchemy, já parcialmente organizado)
+
+| # | Severidade | Problema | Local | Por que é relevante |
+|---|---|---|---|---|
+| 1 | CRITICAL | Hash de senha com MD5 sem salt | `models/user.py:27-32` | MD5 é quebrável por força bruta/rainbow tables. |
+| 2 | CRITICAL | `to_dict()` expõe o hash da senha — inclusive na resposta do `/login` e em `GET /users/<id>` | `models/user.py:21`, `routes/user_routes.py:33,209` | Vazamento de credenciais pela API. |
+| 3 | CRITICAL | `SECRET_KEY` e senha SMTP hardcoded; `debug=True` | `app.py:13,34`, `services/notification_service.py:7-10` | Segredos versionados; debug expõe console interativo. |
+| 4 | HIGH | Autenticação falsa (`'fake-jwt-token-' + id`) e nenhuma rota protegida | `routes/user_routes.py:210` | Qualquer um forja um token ou acessa tudo sem token. |
+| 5 | HIGH | Rotas concentram validação, regra de negócio, serialização e persistência; camada `services/` existe mas não é usada; não há controllers | `routes/*.py` | A "organização" é só de pastas — a separação de responsabilidades não existe. |
+| 6 | MEDIUM | N+1 — `User.query.get`/`Category.query.get` dentro do loop; um `count()` por status/prioridade | `routes/task_routes.py:41-57`, `routes/report_routes.py:15-28,55-68` | Dezenas de queries por request. |
+| 7 | MEDIUM | Lógica de "overdue" e serialização copiadas em 4 lugares, ignorando `Task.is_overdue()` e `to_dict()` | `routes/task_routes.py:30-39,71-80`, `routes/user_routes.py:171-180`, `routes/report_routes.py:34-43` | Duplicação; regra muda em um lugar e diverge nos outros. |
+| 8 | MEDIUM | `except:` sem tipo engolindo qualquer erro | `routes/task_routes.py:62,137`, `utils/helpers.py:46,49,88` | Esconde bugs (até `KeyboardInterrupt`) e dificulta diagnóstico. |
+| 9 | MEDIUM | APIs deprecated: `Query.get()` (legado no SQLAlchemy 2.0) e `datetime.utcnow()` (deprecated no Python 3.12) | `routes/task_routes.py:42,67`, `models/task.py:15-16,52` | Quebram/geram warnings em versões atuais; equivalentes: `db.session.get()` e `datetime.now(timezone.utc)`. |
+| 10 | LOW | Imports não usados (`os, sys, json, time`) e `type(x) == list` | `app.py:7`, `routes/task_routes.py:7,141` | Ruído; `isinstance` é o idiomático. |
+| 11 | LOW | Constantes definidas em `utils/helpers.py:110-116` mas os valores seguem repetidos como literais nas rotas | `routes/task_routes.py:110,113`, `routes/user_routes.py:64,71` | Magic numbers/strings; a constante existe e não é usada. |
+| 12 | LOW | Validação de e-mail duplicada (regex em `helpers.py` e de novo na rota) | `utils/helpers.py:21`, `routes/user_routes.py:61` | Duplicação de regra. |
+
+### Resumo da análise manual
+
+| Projeto | CRITICAL | HIGH | MEDIUM | LOW | Total |
+|---|---|---|---|---|---|
+| code-smells-project | 4 | 3 | 4 | 3 | 14 |
+| ecommerce-api-legacy | 4 | 3 | 3 | 2 | 12 |
+| task-manager-api | 3 | 2 | 4 | 3 | 12 |
