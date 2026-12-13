@@ -1,0 +1,36 @@
+# Projeto 1 — validação pós-refatoração (2026-12-13)
+# Boot: `python app.py` -> " * Debug mode: off", sem traceback.
+# Comparação lado a lado: original (git HEAD, porta 5001) x refatorado (porta 5000),
+# mesmos 20 requests da baseline; compara status + formato recursivo das chaves JSON.
+
+OK   GET /
+DIFF GET /health -.db_path -.debug -.secret_key          # intencional: segredo/config removidos
+OK   GET /produtos
+OK   GET /produtos/busca?q=Mouse
+OK   GET /produtos/1
+OK   GET /produtos/999
+OK   POST /produtos
+DIFF POST /produtos +.sucesso                             # intencional: envelope de erro padronizado
+OK   PUT /produtos/11
+OK   DELETE /produtos/11
+DIFF GET /usuarios -.dados[].senha                        # intencional: senha removida
+DIFF GET /usuarios/1 -.dados.senha                        # intencional: senha removida
+OK   POST /usuarios
+OK   POST /login
+OK   POST /login
+OK   POST /pedidos
+OK   GET /pedidos
+OK   GET /pedidos/usuario/2
+OK   PUT /pedidos/1/status
+OK   GET /relatorios/vendas
+
+20/20 status codes iguais; 16/20 formatos idênticos; 4 diferenças = remoções de dados sensíveis / erro padronizado.
+
+# Checagens de segurança
+POST /admin/reset-db (sem token)            -> 401
+POST /admin/reset-db (token errado)         -> 401
+POST /admin/reset-db (X-Admin-Token válido) -> 200
+POST /admin/query                           -> 404 (endpoint de SQL arbitrário removido)
+POST /login email="admin@loja.com' --"      -> 401 (SQL injection bloqueada)
+POST /pedidos quantidade=-5                 -> 400 (antes aumentava o estoque)
+POST /login sem corpo                       -> 400 (antes 500)
