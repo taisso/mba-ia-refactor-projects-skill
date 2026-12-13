@@ -514,3 +514,278 @@ Análise feita lendo o código dos três projetos antes de criar a skill. A seve
 | code-smells-project | 4 | 3 | 4 | 3 | 14 |
 | ecommerce-api-legacy | 4 | 3 | 3 | 2 | 12 |
 | task-manager-api | 3 | 2 | 4 | 3 | 12 |
+
+## B) Construção da Skill
+
+A skill está em `.claude/skills/refactor-arch/`, com cópias idênticas nos três projetos (verificado com `diff -r`).
+
+```
+refactor-arch/
+├── SKILL.md                          # orquestração das 3 fases, regras invioláveis, erros comuns
+└── references/
+    ├── project-analysis.md           # Fase 1 — detecção de linguagem, framework, banco, domínio, endpoints
+    ├── anti-patterns-catalog.md      # Fase 2 — 18 anti-patterns com sinais de detecção e severidade
+    ├── audit-report-template.md      # Fase 2 — formato exato do relatório
+    ├── mvc-guidelines.md             # Fase 3 — camadas, regras de dependência, estruturas-alvo por stack
+    └── refactoring-playbook.md       # Fase 3 — 16 transformações com código antes/depois
+```
+
+| Área de conhecimento exigida | Arquivo |
+|---|---|
+| Análise de projeto | `references/project-analysis.md` |
+| Catálogo de anti-patterns | `references/anti-patterns-catalog.md` |
+| Template de relatório | `references/audit-report-template.md` |
+| Guidelines de arquitetura | `references/mvc-guidelines.md` |
+| Playbook de refatoração | `references/refactoring-playbook.md` |
+
+### Decisões de design
+
+- **`SKILL.md` como orquestrador enxuto (~190 linhas).** Ele define *o que* fazer em cada fase e *quando parar*; o conhecimento de domínio fica nas referências. Cada fase manda ler apenas os arquivos de que precisa, o que mantém o contexto pequeno.
+- **Só Markdown, sem scripts nem hooks.** Um script de detecção ou refatoração ficaria preso a uma stack (ler `requirements.txt` não serve para Node). O agente executa as heurísticas com as ferramentas que já tem (`grep`, `curl`, leitura de arquivos). Hooks são automação do harness, não parte de uma skill, e a pausa da Fase 2 é garantida pela própria instrução.
+- **`disable-model-invocation: true`.** A skill modifica o projeto inteiro; ela só roda quando o usuário digita `/refactor-arch`, nunca por iniciativa do modelo.
+- **Caminho do relatório por argumento** (`/refactor-arch ../reports/audit-project-1.md`). A skill não precisa saber que existe um "projeto 1"; o padrão é `audit-report.md` na raiz.
+- **Regras invioláveis no topo:** nada é modificado antes do `y`; todo finding tem linha conferida; o contrato HTTP é preservado (com exceções explícitas: dados sensíveis, endpoints perigosos, corpo de erro padronizado); a Fase 3 só termina com validação executada.
+- **Validação por baseline.** Antes de mudar qualquer linha, a Fase 3 sobe a aplicação original e grava as respostas de todos os endpoints do inventário; depois da refatoração, repete os mesmos requests e compara status e chaves do JSON.
+- **Blocos de saída fixos** (`PHASE 1: PROJECT ANALYSIS`, `ARCHITECTURE AUDIT REPORT`, `PHASE 3: REFACTORING COMPLETE`) para que a saída seja comparável entre execuções e projetos.
+
+### Anti-patterns do catálogo e por quê
+
+| ID | Anti-pattern | Severidade | Motivo de estar no catálogo |
+|---|---|---|---|
+| AP-01 | SQL Injection | CRITICAL | Presente em todo o Projeto 1; é o risco mais grave em SQL cru. |
+| AP-02 | Credenciais hardcoded / debug ligado | CRITICAL | Os três projetos têm segredos versionados. |
+| AP-03 | God Class / God Module | CRITICAL | `AppManager.js` e `models.py` — o problema central de arquitetura. |
+| AP-04 | Senha insegura (plaintext, MD5, hash caseiro) | CRITICAL | Uma variação em cada projeto. |
+| AP-05 | Exposição de dados sensíveis | CRITICAL | Senha em resposta, segredo no `/health`, cartão no log. |
+| AP-06 | Endpoint perigoso sem autenticação | CRITICAL | `/admin/query` executa SQL arbitrário. |
+| AP-07 | Regra de negócio no lugar errado | HIGH | Violação de MVC típica de projetos "organizados só por pasta". |
+| AP-08 | Estado global mutável / sem DI | HIGH | Conexão global, `globalCache`, serviços instanciados dentro de funções. |
+| AP-09 | Operação multi-etapa sem transação / callback hell | HIGH | Checkout e criação de pedido podem deixar dados inconsistentes. |
+| AP-10 | Autenticação falsa ou ausente | HIGH | `fake-jwt-token-<id>`. |
+| AP-11 | Query N+1 | MEDIUM | Queries dentro de loops nos três projetos. |
+| AP-12 | Erro genérico e disperso | MEDIUM | `except:` e `str(e)` devolvido ao cliente. |
+| AP-13 | Validação ausente ou duplicada | MEDIUM | Regras copiadas e divergentes entre criar/atualizar. |
+| AP-14 | **API deprecated** | MEDIUM | Requisito do desafio; tabela antigo → moderno para Python, SQLAlchemy, Flask, Node e Express. |
+| AP-15 | Lógica/serialização duplicada | MEDIUM | `to_dict()` e `is_overdue()` existem e são ignorados. |
+| AP-16 | Magic numbers | LOW | Faixas de desconto, limites, listas de status. |
+| AP-17 | `print`/`console.log` como logging | LOW | Notificações "simuladas" com print. |
+| AP-18 | Nomes ruins, imports mortos | LOW | `u`, `e`, `p`, `cc`; `import os, sys, json` sem uso. |
+
+Cada entrada traz sinais de detecção concretos (padrões de código e comandos `grep` de partida), casos em que **não** é finding (para reduzir falsos positivos) e o padrão do playbook que corrige (P-01 a P-16).
+
+### Como a skill ficou agnóstica de tecnologia
+
+- **Nenhuma suposição de stack no `SKILL.md`:** toda decisão parte do que a Fase 1 detectou.
+- **Heurísticas em tabela por evidência:** manifesto → linguagem; imports/uso → framework; padrões de conexão → banco; comandos de inventário de rotas para Flask, FastAPI, Django, Express etc.
+- **Sinais de detecção descritos pelo conceito** ("query montada com dado do request", "query dentro de loop") e exemplificados em Python e JavaScript.
+- **Estruturas-alvo por stack** no guideline (Flask e Express), mais uma seção específica para projetos já parcialmente organizados: reaproveitar camadas existentes em vez de reescrever.
+- **Validação por HTTP**, que é igual para qualquer backend.
+
+### Desafios encontrados e como foram resolvidos
+
+| Desafio | Solução |
+|---|---|
+| Python 3.14 do sistema sem `ensurepip`/`venv`; pins antigos | Ambientes criados com `uv` e Python 3.12. |
+| npm 11 bloqueia o script de instalação nativo do `sqlite3` | `allowScripts` no `package.json` do Projeto 2 (commit próprio). |
+| `skill-validator` bloqueou a skill: descrição sem escopo negativo | Adicionados "Not for…" na descrição e seções Overview, When to Use, Quick Start, Resources, Examples (TrustScore 95/100). |
+| A sessão termina na pergunta `[y/n]` se o usuário não responde | Comportamento correto da pausa; a Fase 3 foi executada respondendo `y` na mesma sessão. |
+| O domínio detectado na Fase 1 não ficava no relatório salvo | Campo `Domain` adicionado ao template (commit `5dff389`). Os três relatórios foram gerados antes da correção; o domínio de cada projeto está registrado abaixo, em Resultados. |
+| Encerrar servidores de teste sem matar outros processos | Regra na skill: iniciar com `setsid` e encerrar o grupo pelo PID, nunca `pkill` por nome. |
+
+## C) Resultados
+
+### Resumo dos relatórios de auditoria
+
+| Projeto | Stack detectada | Domínio | CRITICAL | HIGH | MEDIUM | LOW | Total |
+|---|---|---|---|---|---|---|---|
+| `code-smells-project` | Python 3.12 + Flask 3.1.1, SQLite (sqlite3 cru) | E-commerce API (produtos, pedidos, usuários, relatórios) | 6 | 4 | 4 | 3 | **17** |
+| `ecommerce-api-legacy` | Node.js + Express ^4.18.2, SQLite em memória (sqlite3, callbacks) | LMS com checkout (cursos, matrículas, pagamentos) | 5 | 3 | 4 | 3 | **15** |
+| `task-manager-api` | Python 3.12 + Flask 3.0.0, SQLite via Flask-SQLAlchemy | Task Manager (tarefas, categorias, usuários, relatórios) | 4 | 3 | 5 | 3 | **15** |
+
+Relatórios completos: [`reports/audit-project-1.md`](reports/audit-project-1.md), [`reports/audit-project-2.md`](reports/audit-project-2.md), [`reports/audit-project-3.md`](reports/audit-project-3.md). Todos os problemas da Análise Manual foram encontrados pela skill, que ainda achou outros (ex.: quantidade negativa no pedido aumenta o estoque; login com corpo vazio gera 500).
+
+### Estrutura antes × depois
+
+**Projeto 1 — `code-smells-project`**
+
+```
+ANTES                         DEPOIS
+app.py                        app.py                      # entry point (python app.py)
+controllers.py                .env.example
+models.py                     src/
+database.py                   ├── app.py                  # create_app(): composition root
+requirements.txt              ├── config/{settings,constants}.py
+                              ├── database.py             # conexão por request (flask.g), schema, seed
+                              ├── errors.py
+                              ├── models/{produto,usuario,pedido}_model.py
+                              ├── controllers/{produto,usuario,pedido,relatorio,sistema}_controller.py, validators.py
+                              ├── views/{produto,usuario,pedido,relatorio,sistema}_routes.py
+                              ├── services/{password,notification}_service.py
+                              └── middlewares/{error_handler,auth}.py
+```
+
+**Projeto 2 — `ecommerce-api-legacy`**
+
+```
+ANTES                         DEPOIS
+src/app.js                    src/app.js                  # entry point (npm start): composition root + listen
+src/AppManager.js             src/server.js               # createApp(deps)
+src/utils.js                  src/config/{index,constants}.js
+                              src/database/{connection,schema}.js   # sqlite3 promisificado + transações
+                              src/errors.js
+                              src/models/{course,user,enrollment,payment,auditLog,report}Model.js
+                              src/controllers/{checkout,report,user}Controller.js
+                              src/routes/{checkout,admin,user}Routes.js
+                              src/services/{password,payment}Service.js
+                              src/middlewares/{auth,errorHandler}.js
+                              src/utils/{logger,asyncHandler}.js
+                              .env.example
+```
+
+**Projeto 3 — `task-manager-api`** (reorganizado aproveitando as camadas existentes)
+
+```
+ANTES                         DEPOIS
+app.py                        app.py                      # create_app(): composition root
+database.py                   database.py
+seed.py                       seed.py
+models/{task,user,category}   models/{task,user,category} # serialização segura, scrypt, SQLAlchemy 2.x
+routes/{task,user,report}     routes/{task,user,report,category,system}_routes.py   # só binding HTTP
+services/notification         services/{notification,token}_service.py
+utils/helpers.py (sem uso)    utils/time.py               # substitui datetime.utcnow()
+                              controllers/{task,user,category,report}_controller.py, validators.py   # novo
+                              config/{settings,constants}.py                                        # novo
+                              middlewares/{error_handler,auth}.py                                   # novo
+                              errors.py, .env.example                                                # novo
+```
+
+### Validação das aplicações
+
+Para cada projeto, a versão original (exportada do commit inicial) e a refatorada foram executadas **lado a lado** e receberam os mesmos requests; foram comparados status code e formato recursivo das chaves do JSON.
+
+| Projeto | Boot | Status iguais | Formato idêntico | Diferenças (todas intencionais) |
+|---|---|---|---|---|
+| 1 | `python app.py` ✓ | 20/20 | 16/20 | `senha` removida de `/usuarios`; `secret_key`/`db_path`/`debug` removidos do `/health`; `"sucesso": false` no erro de validação |
+| 2 | `npm start` ✓ | 6/6 | 6/6 | nenhuma (rotas admin exigem `X-Admin-Token`) |
+| 3 | `python app.py` ✓ | 26/26 | 22/26 | campo `password` (hash) removido de usuário/login |
+
+Logs completos em [`reports/evidence/`](reports/evidence/): `baseline-project-N.txt` (antes), `after-project-N.txt` (comparação e checagens de segurança) e `skill-phase3-project-3.txt` (validação gerada pela própria skill).
+
+Trecho do log do Projeto 2 (antes: `Processando cartão 4111222233334444 na chave pk_live_1234567890abcdef`):
+
+```
+> node src/app.js
+2026-12-13T14:20:22.924Z [INFO] LMS API rodando na porta 3000
+2026-12-13T14:20:23.309Z [INFO] Processando pagamento do cartão final 4444 {"amount":497}
+```
+
+Checagens de segurança executadas após a refatoração:
+
+| Projeto | Teste | Antes | Depois |
+|---|---|---|---|
+| 1 | `POST /login` com `email="admin@loja.com' --"` | bypass possível | 401 |
+| 1 | `POST /admin/query` | executa SQL arbitrário | 404 (removido) |
+| 1 | `POST /admin/reset-db` sem token | 200 | 401 |
+| 1 | `POST /pedidos` com quantidade −5 | aumenta estoque | 400 |
+| 2 | `GET /api/admin/financial-report` sem token | 200 | 401 |
+| 2 | `DELETE /api/users/1` sem token | 200 | 401 |
+| 3 | `DELETE /users/3` sem token / usuário comum | 200 | 401 / 403 |
+| 3 | `Authorization: Bearer fake-jwt-token-1` | aceito (formato falso) | 401 |
+| 3 | `POST /users` com `role=admin` sem ser admin | 201 | 403 |
+
+### Mudanças de comportamento intencionais
+
+- **Projeto 1:** a senha do admin do seed vem de `SEED_ADMIN_PASSWORD` (ou é aleatória e avisada no log); `/admin/reset-db` exige `X-Admin-Token`; `/admin/query` foi removido. As senhas dos clientes de demonstração continuam no seed, agora gravadas com hash.
+- **Projeto 2:** relatório financeiro e exclusão de usuário exigem `X-Admin-Token`; checkout sem senha não cria mais a senha padrão `123456`. A exclusão de usuário mantém matrículas e pagamentos (como no original) — a remoção em cascata ficou registrada como decisão de negócio pendente.
+- **Projeto 3:** exclusão de usuário e de categoria exigem admin (`X-Admin-Token` ou token de login assinado de um admin); o login devolve um token assinado; hashes MD5 existentes são migrados para scrypt no próximo login.
+
+### Checklist de validação
+
+| Item | Projeto 1 | Projeto 2 | Projeto 3 |
+|---|---|---|---|
+| **Fase 1 — Análise** | | | |
+| Linguagem detectada corretamente | ✓ | ✓ | ✓ |
+| Framework detectado corretamente | ✓ | ✓ | ✓ |
+| Domínio da aplicação descrito corretamente | ✓ | ✓ | ✓ |
+| Número de arquivos condiz com a realidade | ✓ (4) | ✓ (3) | ✓ (15) |
+| **Fase 2 — Auditoria** | | | |
+| Relatório segue o template | ✓ | ✓ | ✓ |
+| Cada finding tem arquivo e linhas exatos | ✓ | ✓ | ✓ |
+| Findings ordenados por severidade | ✓ | ✓ | ✓ |
+| Mínimo de 5 findings | ✓ (17) | ✓ (15) | ✓ (15) |
+| Detecção de APIs deprecated | ✓ | ✓ | ✓ |
+| Pausa e pede confirmação antes da Fase 3 | ✓ | ✓ | ✓ |
+| **Fase 3 — Refatoração** | | | |
+| Estrutura de diretórios segue MVC | ✓ | ✓ | ✓ |
+| Configuração extraída (sem hardcoded) | ✓ | ✓ | ✓ |
+| Models criados para abstrair dados | ✓ | ✓ | ✓ |
+| Views/Routes separadas | ✓ | ✓ | ✓ |
+| Controllers concentram o fluxo | ✓ | ✓ | ✓ |
+| Error handling centralizado | ✓ | ✓ | ✓ |
+| Entry point claro | ✓ | ✓ | ✓ |
+| Aplicação inicia sem erros | ✓ | ✓ | ✓ |
+| Endpoints originais respondem corretamente | ✓ | ✓ | ✓ |
+
+### Observações sobre stacks diferentes
+
+- **Mesmas referências, achados específicos por stack.** Em Python a skill apontou `datetime.utcnow()` e `Query.get()`; em Node, a API de callbacks do `sqlite3` e `const self = this`. O catálogo descreve o conceito e a tabela de deprecated cobre cada ecossistema.
+- **Projeto desestruturado × parcialmente organizado.** Nos projetos 1 e 2 a skill criou a estrutura do zero (`src/`). No projeto 3 classificou a arquitetura como "camadas nominais", manteve `models/`, `routes/` e `services/` e introduziu apenas o que faltava (controllers, config, middlewares), seguindo a seção específica do guideline.
+- **Entry point preservado.** `python app.py` e `npm start` continuam funcionando; no Node, como o `package.json` aponta para `src/app.js`, esse arquivo virou o entry point e a montagem do Express foi para `src/server.js`.
+- **Dependências:** nenhuma biblioteca nova. Hashing com Werkzeug (Python) e `crypto.scrypt` (Node); tokens com `itsdangerous`, que já vem com o Flask.
+
+## D) Como Executar
+
+### Pré-requisitos
+
+- [Claude Code](https://docs.anthropic.com/en/docs/claude-code/overview) instalado e autenticado
+- Python 3.10+ (testado com 3.12) e Node.js 18+ (testado com 26)
+
+### Executar a skill
+
+A Fase 2 pausa e pede confirmação, então rode no **modo interativo** (sem `-p`) e responda `y`:
+
+```bash
+# Projeto 1
+cd code-smells-project
+claude "/refactor-arch ../reports/audit-project-1.md"
+
+# Projeto 2
+cd ../ecommerce-api-legacy
+claude "/refactor-arch ../reports/audit-project-2.md"
+
+# Projeto 3
+cd ../task-manager-api
+claude "/refactor-arch ../reports/audit-project-3.md"
+```
+
+Sem argumento, o relatório é salvo em `audit-report.md` na raiz do projeto.
+
+### Validar que a refatoração funcionou
+
+```bash
+# Projeto 1 — Python/Flask
+cd code-smells-project
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+ADMIN_TOKEN=troque-me .venv/bin/python app.py
+curl -s localhost:5000/health
+curl -s localhost:5000/produtos
+curl -s -X POST localhost:5000/admin/reset-db                              # 401
+curl -s -X POST -H 'X-Admin-Token: troque-me' localhost:5000/admin/reset-db # 200
+
+# Projeto 2 — Node/Express
+cd ecommerce-api-legacy
+npm install
+ADMIN_TOKEN=troque-me npm start
+# requests de exemplo em api.http (adicione X-Admin-Token nas rotas admin)
+
+# Projeto 3 — Python/Flask
+cd task-manager-api
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python seed.py
+ADMIN_TOKEN=troque-me .venv/bin/python app.py
+curl -s localhost:5000/tasks
+curl -s -X POST -H 'Content-Type: application/json' \
+  -d '{"email":"joao@email.com","password":"1234"}' localhost:5000/login
+```
+
+As variáveis de ambiente de cada projeto estão documentadas no respectivo `.env.example`. Para comparar com o comportamento original, as respostas de antes da refatoração estão em `reports/evidence/baseline-project-N.txt`.
