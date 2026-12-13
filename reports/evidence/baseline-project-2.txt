@@ -1,0 +1,6 @@
+POST /api/checkout                            -> 200 | {"msg":"Sucesso","enrollment_id":2}
+POST /api/checkout                            -> 400 | Pagamento recusado
+POST /api/checkout                            -> 400 | Bad Request
+POST /api/checkout                            -> 404 | Curso não encontrado
+GET /api/admin/financial-report              -> 200 | [{"course":"Clean Architecture","revenue":997,"students":[{"student":"Leonan","paid":997}]},{"course":"Docker","revenue":497,"students":[{"student":"Guilherme",
+DELETE /api/users/1                             -> 200 | Usuário deletado, mas as matrículas e pagamentos ficaram sujos no banco.
