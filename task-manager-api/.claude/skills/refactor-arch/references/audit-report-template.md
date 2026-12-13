@@ -7,13 +7,14 @@ O relatório é salvo em Markdown no caminho recebido como argumento e impresso 
 1. **Ordem:** todos os CRITICAL, depois HIGH, depois MEDIUM, depois LOW.
 2. **ID do finding:** `F-01`, `F-02`... na ordem em que aparecem (já ordenados).
 3. **File:** caminho relativo à raiz do projeto + linha(s) exatas. Formatos aceitos: `app.py:7`, `models.py:28-41`, `models.py:28,48,58`. Vários arquivos: um por linha no campo, separados por `; `.
-4. **Anti-pattern:** ID e nome do catálogo (ex.: `AP-01 SQL Injection`).
-5. **Description:** o que foi encontrado, citando o trecho problemático (curto, entre crases).
-6. **Impact:** consequência concreta (segurança, manutenção, performance).
-7. **Recommendation:** ação + referência ao padrão do playbook (`P-xx`).
-8. **Summary** confere com a contagem real dos findings.
-9. A seção **Deprecated APIs** é obrigatória (lista ou "Nenhuma API deprecated detectada").
-10. Idioma: rótulos em inglês (como abaixo); descrições podem ser em português.
+4. **Domain:** o mesmo domínio descrito na Fase 1 (ex.: "Task Manager (tarefas, categorias, usuários, relatórios)").
+5. **Anti-pattern:** ID e nome do catálogo (ex.: `AP-01 SQL Injection`).
+6. **Description:** o que foi encontrado, citando o trecho problemático (curto, entre crases).
+7. **Impact:** consequência concreta (segurança, manutenção, performance).
+8. **Recommendation:** ação + referência ao padrão do playbook (`P-xx`).
+9. **Summary** confere com a contagem real dos findings.
+10. A seção **Deprecated APIs** é obrigatória (lista ou "Nenhuma API deprecated detectada").
+11. Idioma: rótulos em inglês (como abaixo); descrições podem ser em português.
 
 ## Estrutura
 
@@ -23,6 +24,7 @@ ARCHITECTURE AUDIT REPORT
 ================================
 Project: <nome do diretório>
 Stack:   <Linguagem> + <Framework versão>
+Domain:  <domínio da aplicação + entidades principais, da Fase 1>
 Database: <engine + estilo de acesso>
 Files:   <N> analyzed | ~<LOC> lines of code
 Architecture: <classificação da Fase 1>
