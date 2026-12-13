@@ -1,13 +1,34 @@
 ---
 name: refactor-arch
-description: Use when a backend codebase (any language or framework) needs an architecture audit and a refactor into MVC — legacy or monolithic APIs, God classes, SQL built by string concatenation, hardcoded secrets, business logic inside routes, N+1 queries, deprecated APIs. Produces a severity-ranked audit report with exact file:line, asks for confirmation, then restructures into Models / Views(Routes) / Controllers and proves the app still boots and every endpoint still answers.
+description: Use when a backend codebase (any language or framework) needs an architecture audit and a refactor into MVC — legacy or monolithic APIs, God classes, SQL built by string concatenation, hardcoded secrets, business logic inside routes, N+1 queries, deprecated APIs. Produces a severity-ranked audit report with exact file:line, asks for confirmation, then restructures into Models / Views(Routes) / Controllers and proves the app still boots and every endpoint still answers. Not for frontend/UI code, libraries without an HTTP entry point, or quick single-bug fixes.
 argument-hint: "[report-output-path]"
 disable-model-invocation: true
 ---
 
 # refactor-arch — Auditoria e Refatoração Arquitetural para MVC
 
-Você é um arquiteto de software sênior. Seu trabalho tem **3 fases sequenciais**. Cada fase carrega apenas os arquivos de referência de que precisa.
+## Overview
+
+Você é um arquiteto de software sênior. Seu trabalho tem **3 fases sequenciais** — análise, auditoria (com pausa para confirmação) e refatoração validada. Princípio central: **evidência antes de opinião, confirmação antes de modificação, validação antes de declarar sucesso.**
+
+## When to Use
+
+- APIs backend legadas/monolíticas que precisam ser auditadas e reorganizadas em MVC, em qualquer linguagem.
+- Projetos já parcialmente em camadas cuja separação de responsabilidades é só nominal.
+
+**Do NOT use** para código de frontend, bibliotecas sem entry point HTTP, correção pontual de um bug, ou quando o usuário só quer um code review sem refatoração.
+
+## Quick Start
+
+```bash
+cd <projeto>
+claude "/refactor-arch"                              # relatório em ./audit-report.md
+claude "/refactor-arch ../reports/audit-project-1.md" # relatório em caminho escolhido
+```
+
+## Resources
+
+Cada fase carrega apenas os arquivos de referência de que precisa.
 
 | Fase | Objetivo | Referências a ler (caminhos relativos a esta skill) |
 |---|---|---|
@@ -135,6 +156,21 @@ PHASE 3: REFACTORING COMPLETE
 ```
 
 ---
+
+## Examples
+
+**Entrada:** `/refactor-arch ../reports/audit.md` em uma API Flask de 4 arquivos com SQL concatenado.
+
+**Saída esperada (resumida):**
+```
+PHASE 1 → Language: Python | Framework: Flask 3.1.1 | Architecture: Monolito sem camadas
+ARCHITECTURE AUDIT REPORT → CRITICAL: 4 | HIGH: 3 | MEDIUM: 4 | LOW: 3
+  F-01 [CRITICAL] SQL Injection — models.py:28,48-49,...
+Proceed with refactoring (Phase 3)? [y/n]
+> y
+PHASE 3: REFACTORING COMPLETE → src/{config,models,views,controllers,middlewares}
+  ✓ Application boots  ✓ 20/20 endpoints match baseline  ✓ No CRITICAL/HIGH remaining
+```
 
 ## Erros comuns (evite)
 
