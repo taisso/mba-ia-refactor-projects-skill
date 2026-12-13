@@ -1,0 +1,47 @@
+health                       -> 200 | { "status": "ok", "timestamp": "2026-12-13 11:26:48.450583" }
+index                        -> 200 | { "message": "Task Manager API", "version": "1.0" }
+tasks_list                   -> 200 | [ { "category_id": 1, "category_name": "Backend", "created_at": "2026-12-13 14:26:42.473191", "description": "Adicionar autentica\u00e7\u00e3o real com JWT", "d
+task_get                     -> 200 | { "category_id": 1, "created_at": "2026-12-13 14:26:42.473191", "description": "Adicionar autentica\u00e7\u00e3o real com JWT", "due_date": "2026-12-10 14:26:42
+task_get_404                 -> 404 | { "error": "Task n\u00e3o encontrada" }
+task_create                  -> 201 | { "category_id": 1, "created_at": "2026-12-13 14:26:48.555574", "description": "d", "due_date": "2030-01-01 00:00:00", "id": 11, "priority": 2, "status": "pendi
+task_create_short            -> 400 | { "error": "T\u00edtulo muito curto" }
+task_create_nobody           -> 415 | <!doctype html> <html lang=en> <title>415 Unsupported Media Type</title> <h1>Unsupported Media Type</h1> <p>Did not attempt to load JSON data because the reques
+task_create_baduser          -> 404 | { "error": "Usu\u00e1rio n\u00e3o encontrado" }
+task_create_baddate          -> 400 | { "error": "Formato de data inv\u00e1lido. Use YYYY-MM-DD" }
+task_create_badprio_str      -> 500 | <!doctype html> <html lang=en> <head> <title>TypeError: &#39;&lt;&#39; not supported between instances of &#39;str&#39; and &#39;int&#39; // Werkzeug Debugger</
+task_update                  -> 200 | { "category_id": 1, "created_at": "2026-12-13 14:26:42.473191", "description": "Adicionar autentica\u00e7\u00e3o real com JWT", "due_date": "2026-12-10 14:26:42
+task_update_badstatus        -> 400 | { "error": "Status inv\u00e1lido" }
+task_update_404              -> 404 | { "error": "Task n\u00e3o encontrada" }
+task_search_q                -> 200 | [ { "category_id": 1, "created_at": "2026-12-13 14:26:42.473197", "description": "Endpoints retornam todos os registros", "due_date": "2026-12-23 14:26:42.47243
+task_search_f                -> 200 | [ { "category_id": 4, "created_at": "2026-12-13 14:26:42.473196", "description": "Filtro n\u00e3o funciona com caracteres especiais", "due_date": "2026-12-12 14
+task_stats                   -> 200 | { "cancelled": 1, "completion_rate": 18.18, "done": 2, "in_progress": 2, "overdue": 1, "pending": 6, "total": 11 }
+task_delete                  -> 200 | { "message": "Task deletada com sucesso" }
+task_delete_404              -> 404 | { "error": "Task n\u00e3o encontrada" }
+users_list                   -> 200 | [ { "active": true, "created_at": "2026-12-13 14:26:42.462683", "email": "joao@email.com", "id": 1, "name": "Jo\u00e3o Silva", "role": "admin", "task_count": 4 
+user_get                     -> 200 | { "active": true, "created_at": "2026-12-13 14:26:42.462683", "email": "joao@email.com", "id": 1, "name": "Jo\u00e3o Silva", "password": "81dc9bdb52d04dc20036db
+user_get_404                 -> 404 | { "error": "Usu\u00e1rio n\u00e3o encontrado" }
+user_create                  -> 201 | { "active": true, "created_at": "2026-12-13 14:26:48.902526", "email": "ana@email.com", "id": 4, "name": "Ana", "password": "e52d98c459819a11775936d8dfbb7929", 
+user_create_dup              -> 409 | { "error": "Email j\u00e1 cadastrado" }
+user_create_bademail         -> 400 | { "error": "Email inv\u00e1lido" }
+user_create_shortpwd         -> 400 | { "error": "Senha deve ter no m\u00ednimo 4 caracteres" }
+user_create_badrole          -> 400 | { "error": "Role inv\u00e1lido" }
+user_update                  -> 200 | { "active": true, "created_at": "2026-12-13 14:26:42.462686", "email": "maria@email.com", "id": 2, "name": "Maria S.", "password": "e2fc714c4727ee9395f324cd2e7f
+user_update_bademail         -> 400 | { "error": "Email inv\u00e1lido" }
+user_update_dupemail         -> 409 | { "error": "Email j\u00e1 cadastrado" }
+user_tasks                   -> 200 | [ { "created_at": "2026-12-13 14:26:42.473191", "description": "Adicionar autentica\u00e7\u00e3o real com JWT", "due_date": "2026-12-10 14:26:42.471719", "id": 
+user_tasks_404               -> 404 | { "error": "Usu\u00e1rio n\u00e3o encontrado" }
+login                        -> 200 | { "message": "Login realizado com sucesso", "token": "fake-jwt-token-1", "user": { "active": true, "created_at": "2026-12-13 14:26:42.462683", "email": "joao@em
+login_bad                    -> 401 | { "error": "Credenciais inv\u00e1lidas" }
+login_missing                -> 400 | { "error": "Email e senha s\u00e3o obrigat\u00f3rios" }
+report_summary               -> 200 | { "generated_at": "2026-12-13 14:26:49.174819", "overdue": { "count": 1, "tasks": [ { "days_overdue": 1, "due_date": "2026-12-12 14:26:42.472424", "id": 4, "tit
+report_user                  -> 200 | { "statistics": { "cancelled": 0, "completion_rate": 25.0, "done": 1, "high_priority": 2, "in_progress": 0, "overdue": 1, "pending": 3, "total_tasks": 4 }, "use
+report_user_404              -> 404 | { "error": "Usu\u00e1rio n\u00e3o encontrado" }
+categories                   -> 200 | [ { "color": "#3498db", "created_at": "2026-12-13 14:26:42.466909", "description": "Tarefas de backend", "id": 1, "name": "Backend", "task_count": 6 }, { "color
+category_create              -> 201 | { "color": "#ffffff", "created_at": "2026-12-13 14:26:49.253927", "description": "Testes", "id": 5, "name": "QA" }
+category_create_noname       -> 400 | { "error": "Nome \u00e9 obrigat\u00f3rio" }
+category_update              -> 200 | { "color": "#3498db", "created_at": "2026-12-13 14:26:42.466909", "description": "Backend tasks", "id": 1, "name": "Backend" }
+category_update_404          -> 404 | { "error": "Categoria n\u00e3o encontrada" }
+category_delete              -> 200 | { "message": "Categoria deletada" }
+category_delete_404          -> 404 | { "error": "Categoria n\u00e3o encontrada" }
+user_delete                  -> 200 | { "message": "Usu\u00e1rio deletado com sucesso" }
+user_delete_404              -> 404 | { "error": "Usu\u00e1rio n\u00e3o encontrado" }

@@ -1,0 +1,44 @@
+# Projeto 3 — validação pós-refatoração (2026-12-13)
+# Boot: `python seed.py && python app.py` com ADMIN_TOKEN via ambiente, sem erros.
+# Comparação lado a lado: original (git HEAD, porta 5001) x refatorado (porta 5000),
+# cada um com seu próprio seed; mesmos 26 requests da baseline (refatorado recebe X-Admin-Token válido).
+
+OK   GET /
+OK   GET /health
+OK   GET /tasks
+OK   GET /tasks/1
+OK   GET /tasks/999
+OK   POST /tasks
+OK   POST /tasks
+OK   PUT /tasks/1
+OK   GET /tasks/search?q=task
+OK   GET /tasks/stats
+OK   GET /users
+DIFF GET /users/1 -.password              # intencional: hash de senha removido
+DIFF POST /users -.password               # intencional
+OK   POST /users
+DIFF PUT /users/2 -.password              # intencional
+OK   GET /users/1/tasks
+DIFF POST /login -.user.password          # intencional
+OK   POST /login
+OK   GET /reports/summary
+OK   GET /reports/user/1
+OK   GET /categories
+OK   POST /categories
+OK   PUT /categories/1
+OK   DELETE /tasks/2
+OK   DELETE /categories/5
+OK   DELETE /users/3
+
+26/26 status codes iguais; 22/26 formatos idênticos; 4 diferenças = remoção do campo password.
+
+# Checagens de segurança
+DELETE /users/3 sem token                       -> 401
+DELETE /categories/4 X-Admin-Token errado       -> 401
+DELETE /categories/4 Bearer (login de admin)    -> 200   (token assinado: eyJ1aWQiOjF9.ax6s8g...)
+DELETE /users/3 Bearer (login de usuário comum) -> 403
+Bearer fake-jwt-token-1 (token legado forjado)  -> 401
+POST /users com role=admin sem ser admin        -> 403
+Hash no banco                                   -> scrypt:32768:8:1$... (antes: MD5 sem salt; MD5 legado migra no login)
+
+# Arquivo skill-phase3-project-3.txt: validação gerada pela própria skill na Fase 3 (55 requests).
