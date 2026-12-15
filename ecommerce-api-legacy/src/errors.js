@@ -10,7 +10,7 @@ class ValidationError extends AppError {
     constructor(message = 'Bad Request') { super(message, 400); }
 }
 
-class PaymentDeniedError extends AppError {
+class PaymentDeclinedError extends AppError {
     constructor(message = 'Pagamento recusado') { super(message, 400); }
 }
 
@@ -22,4 +22,4 @@ class NotFoundError extends AppError {
     constructor(message = 'Não encontrado') { super(message, 404); }
 }
 
-module.exports = { AppError, ValidationError, PaymentDeniedError, UnauthorizedError, NotFoundError };
+module.exports = { AppError, ValidationError, PaymentDeclinedError, UnauthorizedError, NotFoundError };

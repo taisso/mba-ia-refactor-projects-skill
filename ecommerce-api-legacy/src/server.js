@@ -1,22 +1,26 @@
-const express = require('express');
-const { createCheckoutRoutes } = require('./routes/checkoutRoutes');
-const { createAdminRoutes } = require('./routes/adminRoutes');
-const { createUserRoutes } = require('./routes/userRoutes');
-const { createRequireAdmin } = require('./middlewares/auth');
-const { createErrorHandler } = require('./middlewares/errorHandler');
+const config = require('./config');
+const { createApp } = require('./app');
+const { openDatabase } = require('./database/connection');
+const { initSchema, seed } = require('./database/schema');
+const passwordService = require('./services/passwordService');
+const { createPaymentService } = require('./services/paymentService');
+const { createLogger } = require('./utils/logger');
 
-// Monta a aplicação Express com as dependências recebidas (sem estado global).
-function createApp({ db, config, logger, paymentService }) {
-    const deps = { db, paymentService };
-    const requireAdmin = createRequireAdmin(config);
+async function start() {
+    const logger = createLogger(config.logLevel);
+    const db = openDatabase(config.dbPath);
+    await initSchema(db);
+    await seed(db, passwordService);
 
-    const app = express();
-    app.use(express.json());
-    app.use(createCheckoutRoutes(deps));
-    app.use(createAdminRoutes(deps, requireAdmin));
-    app.use(createUserRoutes(deps, requireAdmin));
-    app.use(createErrorHandler(logger));
-    return app;
+    if (!config.adminToken) logger.warn('ADMIN_TOKEN não definido; rotas administrativas ficarão fechadas (401).');
+
+    const paymentService = createPaymentService({ gatewayKey: config.paymentGatewayKey, logger });
+    const app = createApp({ db, config, logger, paymentService, passwordService });
+
+    app.listen(config.port, () => logger.info(`LMS API rodando na porta ${config.port}`));
 }
 
-module.exports = { createApp };
+start().catch((err) => {
+    console.error('Falha ao iniciar a aplicação', err);
+    process.exit(1);
+});

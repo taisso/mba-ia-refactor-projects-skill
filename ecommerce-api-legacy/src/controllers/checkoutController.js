@@ -3,50 +3,52 @@ const userModel = require('../models/userModel');
 const enrollmentModel = require('../models/enrollmentModel');
 const paymentModel = require('../models/paymentModel');
 const auditLogModel = require('../models/auditLogModel');
-const { hashPassword } = require('../services/passwordService');
 const { PAYMENT_STATUS } = require('../config/constants');
-const { ValidationError, NotFoundError, PaymentDeniedError } = require('../errors');
+const { ValidationError, NotFoundError, PaymentDeclinedError } = require('../errors');
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const CARD_PATTERN = /^\d{4,19}$/;
 
 const isNonEmptyString = (value) => typeof value === 'string' && value.trim() !== '';
 
-// Contrato externo: { usr, eml, pwd, c_id, card }.
-function parseCheckoutInput(body = {}) {
-    const { usr: name, eml: email, pwd: password, c_id: rawCourseId, card } = body;
-
-    if (!name || !email || !rawCourseId || !card) throw new ValidationError();
-    if (!isNonEmptyString(name) || !isNonEmptyString(email) || !isNonEmptyString(card)) throw new ValidationError();
-    if (password !== undefined && password !== null && typeof password !== 'string') throw new ValidationError();
-
-    const courseId = Number(rawCourseId);
-    if (!Number.isInteger(courseId) || courseId <= 0) throw new NotFoundError('Curso não encontrado');
-
-    return { name, email, password: password || null, courseId, card };
+function validateCheckout({ name, email, password, courseId, card }) {
+    const id = Number(courseId);
+    const valid = isNonEmptyString(name)
+        && isNonEmptyString(email) && EMAIL_PATTERN.test(email)
+        && (password === undefined || password === null || typeof password === 'string')
+        && Number.isInteger(id) && id > 0
+        && typeof card === 'string' && CARD_PATTERN.test(card);
+    if (!valid) throw new ValidationError('Bad Request');
+    return { name: name.trim(), email: email.trim(), password: password || null, courseId: id, card };
 }
 
-async function checkout({ db, paymentService }, body) {
-    const input = parseCheckoutInput(body);
+async function findOrCreateUser({ db, passwordService }, { name, email, password }) {
+    const existing = await userModel.findByEmail(db, email);
+    if (existing) return existing.id;
+    // Sem senha informada, gera uma aleatória em vez de um default conhecido.
+    const passwordHash = await passwordService.hash(password || passwordService.generateRandomPassword());
+    const { lastID } = await userModel.create(db, { name, email, passwordHash });
+    return lastID;
+}
 
-    const course = await courseModel.findActiveById(db, input.courseId);
+async function checkout({ db, paymentService, passwordService, logger }, input) {
+    const { name, email, password, courseId, card } = validateCheckout(input);
+
+    const course = await courseModel.findActiveById(db, courseId);
     if (!course) throw new NotFoundError('Curso não encontrado');
 
-    const existingUser = await userModel.findIdByEmail(db, input.email);
-
-    const status = paymentService.charge(input.card, course.price);
-    if (status === PAYMENT_STATUS.DENIED) throw new PaymentDeniedError();
-
-    // Sem senha informada o usuário fica sem credencial (nada de senha padrão conhecida).
-    const passwordHash = !existingUser && input.password ? await hashPassword(input.password) : null;
+    const status = paymentService.charge(card, course.price);
+    if (status === PAYMENT_STATUS.DENIED) throw new PaymentDeclinedError();
 
     const enrollmentId = await db.transaction(async () => {
-        const userId = existingUser
-            ? existingUser.id
-            : await userModel.create(db, { name: input.name, email: input.email, passwordHash });
-        const newEnrollmentId = await enrollmentModel.create(db, userId, course.id);
-        await paymentModel.create(db, newEnrollmentId, course.price, status);
+        const userId = await findOrCreateUser({ db, passwordService }, { name, email, password });
+        const { lastID } = await enrollmentModel.create(db, userId, course.id);
+        await paymentModel.create(db, lastID, course.price, status);
         await auditLogModel.log(db, `Checkout curso ${course.id} por ${userId}`);
-        return newEnrollmentId;
+        return lastID;
     });
 
+    logger.info(`Checkout concluído: matrícula ${enrollmentId} no curso "${course.title}"`);
     return { msg: 'Sucesso', enrollment_id: enrollmentId };
 }
 

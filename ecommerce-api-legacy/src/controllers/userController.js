@@ -1,12 +1,21 @@
 const userModel = require('../models/userModel');
+const enrollmentModel = require('../models/enrollmentModel');
+const paymentModel = require('../models/paymentModel');
+const { ValidationError, NotFoundError } = require('../errors');
 
-// Matrículas e pagamentos do usuário são mantidos como histórico financeiro
-// (a remoção em cascata é uma decisão de negócio pendente).
-const DELETE_MESSAGE = 'Usuário deletado, mas as matrículas e pagamentos ficaram sujos no banco.';
+async function deleteUser({ db }, rawId) {
+    const id = Number(rawId);
+    if (!Number.isInteger(id) || id <= 0) throw new ValidationError('Bad Request');
 
-async function deleteUser({ db }, id) {
-    await userModel.deleteById(db, id);
-    return DELETE_MESSAGE;
+    await db.transaction(async () => {
+        const user = await userModel.findById(db, id);
+        if (!user) throw new NotFoundError('Usuário não encontrado');
+        await paymentModel.deleteByUserId(db, id);
+        await enrollmentModel.deleteByUserId(db, id);
+        await userModel.deleteById(db, id);
+    });
+
+    return 'Usuário deletado, junto com suas matrículas e pagamentos.';
 }
 
 module.exports = { deleteUser };

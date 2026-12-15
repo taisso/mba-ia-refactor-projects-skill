@@ -1,29 +1,25 @@
-// Entry point (npm start): composition root.
-const config = require('./config');
-const { createLogger } = require('./utils/logger');
-const { openDatabase } = require('./database/connection');
-const { initDatabase } = require('./database/schema');
-const { createPaymentService } = require('./services/paymentService');
-const { createApp } = require('./server');
+const express = require('express');
+const { createCheckoutRoutes } = require('./routes/checkoutRoutes');
+const { createAdminRoutes } = require('./routes/adminRoutes');
+const { createUserRoutes } = require('./routes/userRoutes');
+const { createRequireAdmin } = require('./middlewares/auth');
+const { createErrorHandler } = require('./middlewares/errorHandler');
 
-async function main() {
-    const logger = createLogger(config.logLevel);
-    if (!config.adminToken) {
-        logger.warn('ADMIN_TOKEN não definido; rotas administrativas responderão 401.');
-    }
+// Composition root: recebe as dependências prontas e monta a aplicação.
+function createApp({ db, config, logger, paymentService, passwordService }) {
+    const deps = { db, logger, paymentService, passwordService };
+    const requireAdmin = createRequireAdmin(config);
 
-    const db = openDatabase(config.dbPath);
-    await initDatabase(db);
-
-    const paymentService = createPaymentService({ config, logger });
-    const app = createApp({ db, config, logger, paymentService });
-
-    app.listen(config.port, () => {
-        logger.info(`LMS API rodando na porta ${config.port}`);
-    });
+    const app = express();
+    app.use(express.json());
+    app.use(createCheckoutRoutes(deps));
+    app.use(createAdminRoutes(deps, requireAdmin));
+    app.use(createUserRoutes(deps, requireAdmin));
+    app.use(createErrorHandler(deps));
+    return app;
 }
 
-main().catch((err) => {
-    console.error('Falha ao iniciar a aplicação:', err);
-    process.exit(1);
-});
+module.exports = { createApp };
+
+// Compatibilidade: `node src/app.js` continua subindo o servidor.
+if (require.main === module) require('./server');
