@@ -18,7 +18,7 @@ Princípios:
 | P-07 | Eliminar N+1 | AP-11 |
 | P-08 | Error handler centralizado | AP-12 |
 | P-09 | Extrair regra de negócio para controllers/services | AP-07 |
-| P-10 | Callbacks → async/await com transação | AP-09 |
+| P-10 | Callbacks → async/await com transação; exclusão com dependentes (P-10b) | AP-09 |
 | P-11 | Injeção de dependência no lugar de estado global | AP-08 |
 | P-12 | Modernizar APIs deprecated | AP-14 |
 | P-13 | Constantes e enums | AP-16 |
@@ -397,6 +397,46 @@ const enrollmentId = await db.transaction(async () => {
 });
 ```
 **Python (sqlite3):** `with conn:` faz commit/rollback automático; com SQLAlchemy, uma única `db.session.commit()` e `rollback()` no handler de erro.
+
+### P-10b — Exclusão com dependentes (sem órfãos)
+
+Aplica-se a todo `DELETE` de um registro "pai" referenciado por outras tabelas (colunas `<pai>_id`, FKs, relacionamentos do ORM), mesmo quando o banco não declara FK. Se o finding recomenda "exclusão em transação", isto é obrigatório — checkout em transação sozinho **não** resolve o finding.
+
+**Antes:**
+```js
+db.run('DELETE FROM users WHERE id = ?', [id], () => {
+  res.send('Usuário deletado, mas as matrículas e pagamentos ficaram sujos no banco.');
+});
+```
+**Depois (Node):**
+```js
+// model: uma função por tabela, sempre parametrizada
+const deleteByUserId = (db, userId) => db.run(
+  'DELETE FROM payments WHERE enrollment_id IN (SELECT id FROM enrollments WHERE user_id = ?)', [userId]);
+
+// controller: dependentes primeiro (do neto ao pai), tudo na mesma transação
+async function deleteUser({ db }, id) {
+  await db.transaction(async () => {
+    await paymentModel.deleteByUserId(db, id);
+    await enrollmentModel.deleteByUserId(db, id);
+    await userModel.deleteById(db, id);
+  });
+  return 'Usuário e dados associados deletados.';
+}
+```
+**Depois (Python / SQLAlchemy):**
+```python
+def delete_user(user_id):
+    user = _get_or_404(user_id)
+    with transaction() as session:      # commit no fim, rollback em qualquer exceção
+        Task.delete_for_user(user_id)   # dependentes primeiro
+        session.delete(user)
+```
+**Regras:**
+1. Mapeie os dependentes pelo schema (`grep -n "<pai>_id"`) e apague na ordem neto → filho → pai, **dentro de uma única transação**.
+2. Se o domínio exige manter o histórico (ex.: financeiro), use soft delete ou anonimização do pai, também em transação — mas nunca deixe linhas apontando para um id que não existe.
+3. A resposta descreve o que de fato aconteceu. Mensagem que admitia o defeito ("ficaram sujos no banco") é trocada e listada em *Contract changes* (regra 3 do SKILL.md). Status code e tipo do corpo continuam os mesmos.
+4. Valide: após o `DELETE`, `SELECT COUNT(*)` nas tabelas dependentes com o id apagado retorna 0.
 
 ## P-11 — Injeção de dependência no lugar de estado global
 

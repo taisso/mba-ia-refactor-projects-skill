@@ -11,7 +11,7 @@ O relatório é salvo em Markdown no caminho recebido como argumento e impresso 
 5. **Anti-pattern:** ID e nome do catálogo (ex.: `AP-01 SQL Injection`).
 6. **Description:** o que foi encontrado, citando o trecho problemático (curto, entre crases).
 7. **Impact:** consequência concreta (segurança, manutenção, performance).
-8. **Recommendation:** ação + referência ao padrão do playbook (`P-xx`).
+8. **Recommendation:** ação + referência ao padrão do playbook (`P-xx`). Quando o finding cobre mais de uma operação ou local (ex.: checkout **e** exclusão), nomeie cada ação explicitamente — a Fase 3 transforma cada uma em um item verificável.
 9. **Summary** confere com a contagem real dos findings.
 10. A seção **Deprecated APIs** é obrigatória (lista ou "Nenhuma API deprecated detectada").
 11. Idioma: rótulos em inglês (como abaixo); descrições podem ser em português.

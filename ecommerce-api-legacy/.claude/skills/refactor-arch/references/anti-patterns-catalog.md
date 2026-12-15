@@ -125,6 +125,7 @@ grep -rnE "md5|sha1\(|createHash\(|base64|b64encode" --include=*.py --include=*.
 **Sinais:**
 - Vários `INSERT`/`UPDATE` relacionados (pedido + itens + estoque; matrícula + pagamento) sem `BEGIN/COMMIT/ROLLBACK` ou `session` única com rollback.
 - Callbacks aninhados 3+ níveis; resposta enviada em callbacks diferentes; contadores manuais de pendências.
+- `DELETE` de um registro pai sem tratar as tabelas que o referenciam (`<pai>_id`), deixando órfãos — inclusive quando o banco não declara FK. Confira com `grep -n "<pai>_id"` no schema.
 
 ## AP-10 — Autenticação falsa ou ausente · HIGH
 

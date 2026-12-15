@@ -44,7 +44,7 @@ Cada fase carrega apenas os arquivos de referência de que precisa.
 
 1. **Nenhum arquivo do projeto é criado, alterado ou apagado antes da confirmação explícita do usuário ao final da Fase 2.** A única escrita permitida antes disso é o arquivo do relatório.
 2. **Todo finding tem evidência:** arquivo e linha(s) exatos, conferidos lendo o arquivo (ou `grep -n`). Nunca estime linhas.
-3. **O contrato HTTP é preservado:** mesmas rotas, mesmos métodos, mesmos nomes de campos e formatos de resposta de sucesso. Exceções permitidas (e obrigatoriamente listadas no relatório final): remoção de dados sensíveis das respostas (senhas, hashes, segredos), proteção/remoção de endpoints perigosos, e corpo de erros padronizado.
+3. **O contrato HTTP é preservado:** mesmas rotas, mesmos métodos, mesmos nomes de campos e formatos de resposta de sucesso. Exceções permitidas (e obrigatoriamente listadas no relatório final): remoção de dados sensíveis das respostas (senhas, hashes, segredos), proteção/remoção de endpoints perigosos, corpo de erros padronizado, e mensagem de sucesso que descrevia o defeito corrigido (ex.: "dados ficaram sujos no banco").
 4. **A Fase 3 só termina com validação executada de verdade** (app sobe + endpoints respondem). Nunca declare sucesso sem ter rodado.
 5. **Seja agnóstico:** decida tudo a partir do que a Fase 1 detectou. Não assuma Python, Flask, Node ou Express.
 
@@ -115,6 +115,7 @@ Leia `references/mvc-guidelines.md` e `references/refactoring-playbook.md` antes
 1. Escolha a estrutura-alvo em `mvc-guidelines.md` correspondente à stack detectada.
 2. Se o projeto **já tem camadas** (ex.: `models/`, `routes/`, `services/`), reaproveite-as: mova responsabilidades para o lugar certo, introduza o que falta (controllers, config, error handler) e não reescreva o que já está correto.
 3. Mapeie cada finding do relatório para um padrão do playbook. Imprima esse mapa (finding → padrão → arquivos afetados) antes de começar.
+4. Para cada finding **CRITICAL/HIGH**, quebre a *Recommendation* em ações atômicas — uma por operação ou local citado (ex.: F-07a "checkout em transação", F-07b "exclusão de usuário em transação com dependentes"). Imprima essa checklist. **A recomendação é aplicada inteira:** um finding só conta como resolvido quando todas as suas ações estão feitas.
 
 ### 3.3 Execução (incremental)
 Aplique nesta ordem, verificando que o código ainda importa/compila a cada passo:
@@ -129,8 +130,9 @@ Aplique nesta ordem, verificando que o código ainda importa/compila a cada pass
 ### 3.4 Validação (obrigatória)
 1. Suba a aplicação com o comando de start original. Deve iniciar sem erro/traceback.
 2. Repita **os mesmos requests** da baseline. Compare: status code e chaves do JSON de sucesso devem ser iguais. Diferenças só são aceitas se estiverem nas exceções da regra 3 — liste cada uma.
-3. Re-execute a varredura dos sinais de detecção dos findings corrigidos (`grep`). Nenhum CRITICAL/HIGH pode permanecer; se algum ficar (ex.: exige decisão de negócio), justifique.
-4. Se algo falhar: corrija e repita 3.4 até passar. Encerre a aplicação ao final.
+3. Re-execute a varredura dos sinais de detecção dos findings corrigidos (`grep`) e confira **cada ação** da checklist de 3.2.4 no código (arquivo:linha). Nenhuma ação de CRITICAL/HIGH pode ficar pendente por decisão própria — nem com justificativa em comentário. Se uma ação realmente depender de decisão de negócio, pergunte ao usuário antes de encerrar; se ele aprovar adiar, marque-a com ✗ na saída e a linha "No CRITICAL/HIGH anti-patterns remaining" também fica ✗.
+4. Para ações que corrigem integridade de dados (transação, exclusão com dependentes), prove com o banco: ex.: após o `DELETE`, contagem 0 nas tabelas dependentes.
+5. Se algo falhar: corrija e repita 3.4 até passar. Encerre a aplicação ao final.
 
 ### 3.5 Saída
 Imprima:
@@ -143,7 +145,7 @@ PHASE 3: REFACTORING COMPLETE
 <árvore de diretórios dos arquivos-fonte>
 
 ## Findings addressed
-<ID do finding → o que foi feito, uma linha cada>
+<✓/✗ ID do finding (ou ação, ex.: F-07b) → o que foi feito, uma linha por ação>
 
 ## Contract changes (intentional)
 <lista ou "none">
@@ -182,5 +184,7 @@ PHASE 3: REFACTORING COMPLETE → src/{config,models,views,controllers,middlewar
 | Trocar o segredo hardcoded por outro default hardcoded | Leia do ambiente; em dev, gere um valor aleatório em runtime e avise no log. |
 | Criar camadas vazias só para cumprir a estrutura | Cada arquivo criado precisa ter responsabilidade real. |
 | Declarar "endpoints OK" sem rodar | Validação = processo rodando + requests reais + comparação com a baseline. |
+| Aplicar só parte da recomendação de um HIGH (ex.: transação no checkout, mas não na exclusão) | Quebre a recomendação em ações (3.2.4) e só marque ✓ quando todas estiverem feitas. |
+| Apagar o pai e deixar filhos órfãos, mantendo a mensagem que admite o defeito | Playbook P-10b: dependentes + pai na mesma transação e resposta honesta. |
 | Deixar o processo do servidor rodando | Sempre encerre o grupo de processos que você iniciou. |
 | Introduzir dependência pesada nova | Prefira a stdlib e o que o framework já traz (ex.: hashing do Werkzeug, `crypto.scrypt` do Node). |
