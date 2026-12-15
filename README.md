@@ -590,6 +590,7 @@ Cada entrada traz sinais de detecção concretos (padrões de código e comandos
 | `skill-validator` bloqueou a skill: descrição sem escopo negativo | Adicionados "Not for…" na descrição e seções Overview, When to Use, Quick Start, Resources, Examples (TrustScore 95/100). |
 | A sessão termina na pergunta `[y/n]` se o usuário não responde | Comportamento correto da pausa; a Fase 3 foi executada respondendo `y` na mesma sessão. |
 | O domínio detectado na Fase 1 não ficava no relatório salvo | Campo `Domain` adicionado ao template (commit `5dff389`). Os três relatórios foram gerados antes da correção; o domínio de cada projeto está registrado abaixo, em Resultados. |
+| Revisão: no Projeto 2 a Fase 3 aplicou só metade do F-07 (checkout em transação; a exclusão de usuário continuou sem transação, deixando matrículas e pagamentos órfãos) | Playbook ganhou o P-10b (exclusão com dependentes na mesma transação), o AP-09 passou a detectar `DELETE` que deixa órfãos e a Fase 3 quebra cada recomendação CRITICAL/HIGH em ações atômicas; adiar uma ação exige aprovação do usuário e aparece como ✗ (commit `eda525c`, validado com o `skill-validator`: 95/100). O Projeto 2 foi restaurado ao código legado e a skill rodou de novo. |
 | Encerrar servidores de teste sem matar outros processos | Regra na skill: iniciar com `setsid` e encerrar o grupo pelo PID, nunca `pkill` por nome. |
 
 ## C) Resultados
@@ -628,8 +629,8 @@ requirements.txt              ├── config/{settings,constants}.py
 
 ```
 ANTES                         DEPOIS
-src/app.js                    src/app.js                  # entry point (npm start): composition root + listen
-src/AppManager.js             src/server.js               # createApp(deps)
+src/app.js                    src/server.js               # entry point (npm start): config, banco, deps + listen
+src/AppManager.js             src/app.js                  # createApp(deps): composition root (node src/app.js ainda sobe)
 src/utils.js                  src/config/{index,constants}.js
                               src/database/{connection,schema}.js   # sqlite3 promisificado + transações
                               src/errors.js
@@ -666,7 +667,7 @@ Para cada projeto, a versão original (exportada do commit inicial) e a refatora
 | Projeto | Boot | Status iguais | Formato idêntico | Diferenças (todas intencionais) |
 |---|---|---|---|---|
 | 1 | `python app.py` ✓ | 20/20 | 16/20 | `senha` removida de `/usuarios`; `secret_key`/`db_path`/`debug` removidos do `/health`; `"sucesso": false` no erro de validação |
-| 2 | `npm start` ✓ | 6/6 | 6/6 | nenhuma (rotas admin exigem `X-Admin-Token`) |
+| 2 | `npm start` ✓ | 6/6 | 6/6 (5/6 corpos idênticos) | mensagem do `DELETE` (o original admitia deixar dados órfãos); rotas admin exigem `X-Admin-Token` |
 | 3 | `python app.py` ✓ | 26/26 | 22/26 | campo `password` (hash) removido de usuário/login |
 
 Logs completos em [`reports/evidence/`](reports/evidence/): `baseline-project-N.txt` (antes), `after-project-N.txt` (comparação e checagens de segurança) e `skill-phase3-project-3.txt` (validação gerada pela própria skill).
@@ -674,9 +675,9 @@ Logs completos em [`reports/evidence/`](reports/evidence/): `baseline-project-N.
 Trecho do log do Projeto 2 (antes: `Processando cartão 4111222233334444 na chave pk_live_1234567890abcdef`):
 
 ```
-> node src/app.js
-2026-12-13T14:20:22.924Z [INFO] LMS API rodando na porta 3000
-2026-12-13T14:20:23.309Z [INFO] Processando pagamento do cartão final 4444 {"amount":497}
+> node src/server.js
+2026-12-15T21:26:19.405Z [INFO] LMS API rodando na porta 3000
+2026-12-15T21:26:21.744Z [INFO] Processando pagamento de 497 no cartão ****4444
 ```
 
 Checagens de segurança executadas após a refatoração:
@@ -689,6 +690,9 @@ Checagens de segurança executadas após a refatoração:
 | 1 | `POST /pedidos` com quantidade −5 | aumenta estoque | 400 |
 | 2 | `GET /api/admin/financial-report` sem token | 200 | 401 |
 | 2 | `DELETE /api/users/1` sem token | 200 | 401 |
+| 2 | Matrículas/pagamentos do usuário após `DELETE /api/users/1` | ficam órfãos (relatório mostra aluno "Unknown" com receita) | 0 linhas; relatório sem o aluno apagado |
+| 2 | Falha simulada no meio da exclusão | — | rollback: usuário, matrícula e pagamento intactos |
+| 2 | `DELETE` de usuário inexistente | 200 | 404 |
 | 3 | `DELETE /users/3` sem token / usuário comum | 200 | 401 / 403 |
 | 3 | `Authorization: Bearer fake-jwt-token-1` | aceito (formato falso) | 401 |
 | 3 | `POST /users` com `role=admin` sem ser admin | 201 | 403 |
@@ -696,7 +700,7 @@ Checagens de segurança executadas após a refatoração:
 ### Mudanças de comportamento intencionais
 
 - **Projeto 1:** a senha do admin do seed vem de `SEED_ADMIN_PASSWORD` (ou é aleatória e avisada no log); `/admin/reset-db` exige `X-Admin-Token`; `/admin/query` foi removido. As senhas dos clientes de demonstração continuam no seed, agora gravadas com hash.
-- **Projeto 2:** relatório financeiro e exclusão de usuário exigem `X-Admin-Token`; checkout sem senha não cria mais a senha padrão `123456`. A exclusão de usuário mantém matrículas e pagamentos (como no original) — a remoção em cascata ficou registrada como decisão de negócio pendente.
+- **Projeto 2:** relatório financeiro e exclusão de usuário exigem `X-Admin-Token`; checkout sem senha não cria mais a senha padrão `123456`. A exclusão de usuário apaga, na mesma transação, os pagamentos e as matrículas do usuário (antes ficavam órfãos), responde com mensagem nova e devolve 404 para usuário inexistente.
 - **Projeto 3:** exclusão de usuário e de categoria exigem admin (`X-Admin-Token` ou token de login assinado de um admin); o login devolve um token assinado; hashes MD5 existentes são migrados para scrypt no próximo login.
 
 ### Checklist de validação
@@ -730,7 +734,7 @@ Checagens de segurança executadas após a refatoração:
 
 - **Mesmas referências, achados específicos por stack.** Em Python a skill apontou `datetime.utcnow()` e `Query.get()`; em Node, a API de callbacks do `sqlite3` e `const self = this`. O catálogo descreve o conceito e a tabela de deprecated cobre cada ecossistema.
 - **Projeto desestruturado × parcialmente organizado.** Nos projetos 1 e 2 a skill criou a estrutura do zero (`src/`). No projeto 3 classificou a arquitetura como "camadas nominais", manteve `models/`, `routes/` e `services/` e introduziu apenas o que faltava (controllers, config, middlewares), seguindo a seção específica do guideline.
-- **Entry point preservado.** `python app.py` e `npm start` continuam funcionando; no Node, como o `package.json` aponta para `src/app.js`, esse arquivo virou o entry point e a montagem do Express foi para `src/server.js`.
+- **Entry point preservado.** `python app.py` e `npm start` continuam funcionando; no Node, o `npm start` passou a apontar para `src/server.js` (inicialização) e `src/app.js` virou o composition root (`createApp`), mas `node src/app.js` continua subindo o servidor.
 - **Dependências:** nenhuma biblioteca nova. Hashing com Werkzeug (Python) e `crypto.scrypt` (Node); tokens com `itsdangerous`, que já vem com o Flask.
 
 ## D) Como Executar
@@ -776,7 +780,7 @@ curl -s -X POST -H 'X-Admin-Token: troque-me' localhost:5000/admin/reset-db # 20
 cd ecommerce-api-legacy
 npm install
 ADMIN_TOKEN=troque-me npm start
-# requests de exemplo em api.http (adicione X-Admin-Token nas rotas admin)
+# requests de exemplo em api.http (defina @adminToken com o valor de ADMIN_TOKEN)
 
 # Projeto 3 — Python/Flask
 cd task-manager-api
