@@ -1,23 +1,52 @@
-# Projeto 2 — validação pós-refatoração (2026-12-13)
-# Boot: `npm start` (node src/app.js) com ADMIN_TOKEN e PAYMENT_GATEWAY_KEY via ambiente, sem erros.
-# Comparação lado a lado: original (git HEAD, porta 3001) x refatorado (porta 3000),
-# mesmos 6 requests da baseline (refatorado recebe X-Admin-Token válido).
+# Projeto 2 — validação pós-refatoração (2ª execução da skill, 2026-12-15)
+# Boot: `npm start` (node src/server.js) com ADMIN_TOKEN e PAYMENT_GATEWAY_KEY via ambiente, sem erros.
+# Original (commit 47be9fd) e refatorado executados em sequência na porta 3000 (o original fixa a porta),
+# mesmos requests; o refatorado recebe X-Admin-Token válido. Linhas 1-6 = baseline; 7-9 = checagens extras do delete.
 
-OK   POST /api/checkout            (sucesso, 200)
-OK   POST /api/checkout            (pagamento recusado, 400)
-OK   POST /api/checkout            (campos faltando, 400)
-OK   POST /api/checkout            (curso inexistente, 404)
-OK   GET /api/admin/financial-report
-OK   DELETE /api/users/1
+OK   1. checkout ok
+     original  : 200 {"msg":"Sucesso","enrollment_id":2}
+OK   2. checkout recusado
+     original  : 400 Pagamento recusado
+OK   3. checkout faltando
+     original  : 400 Bad Request
+OK   4. checkout curso 404
+     original  : 404 Curso não encontrado
+OK   5. financial-report
+     original  : 200 [{"course":"Clean Architecture","revenue":997,"students":[{"student":"Leonan","paid":997}]},{"course":"Docker","revenue":497,"students":[{"student":"Guilherme","paid":497
+DIFF 6. delete user 1
+     original  : 200 Usuário deletado, mas as matrículas e pagamentos ficaram sujos no banco.
+     refatorado: 200 Usuário deletado, junto com suas matrículas e pagamentos.
+DIFF 7. report pos-delete
+     original  : 200 [{"course":"Clean Architecture","revenue":997,"students":[{"student":"Unknown","paid":997}]},{"course":"Docker","revenue":497,"students":[{"student":"Guilherme","paid":49
+     refatorado: 200 [{"course":"Clean Architecture","revenue":0,"students":[]},{"course":"Docker","revenue":497,"students":[{"student":"Guilherme","paid":497}]}]
+DIFF 8. delete user 1 again
+     original  : 200 Usuário deletado, mas as matrículas e pagamentos ficaram sujos no banco.
+     refatorado: 404 Usuário não encontrado
+DIFF 9. delete user 999
+     original  : 200 Usuário deletado, mas as matrículas e pagamentos ficaram sujos no banco.
+     refatorado: 404 Usuário não encontrado
 
-6/6 identical (status + JSON key shape); relatório financeiro byte a byte igual ao original.
+Baseline: 6/6 status iguais; 5/6 corpos idênticos (relatório financeiro byte a byte igual).
+Diferença intencional: mensagem do DELETE (o original admitia deixar matrículas/pagamentos órfãos).
+Após o DELETE, o original lista um aluno 'Unknown' com receita do usuário apagado; o refatorado não.
+DELETE de usuário inexistente: 200 -> 404.
 
 # Checagens de segurança
-GET /api/admin/financial-report (sem token)    -> 401
-DELETE /api/users/1 (sem token)                -> 401
+DELETE /api/users/2 (sem token)                -> 401
 GET /api/admin/financial-report (token errado) -> 401
+DELETE /api/users/abc                          -> 400
+
+# Integridade da exclusão (F-06b) — banco em arquivo após os requests acima
+  disk users id=1: 0
+  disk enrollments user_id=1: 0
+  disk payments orfaos: 0
+  disk enrollments orfaos: 0
+  deleteUser lançou: falha simulada
+  rollback [users,enrollments,payments] antes [ 1, 1, 1 ] depois [ 1, 1, 1 ] OK
+  delete real após falha: Usuário deletado, junto com suas matrículas e pagamentos. [ 0, 0, 0 ]
 
 # Log do servidor (antes: "Processando cartão 4111222233334444 na chave pk_live_1234567890abcdef")
-[INFO] LMS API rodando na porta 3000
-[INFO] Processando pagamento do cartão final 4444 {"amount":497}
-[INFO] Processando pagamento do cartão final 4444 {"amount":997}
+2026-12-15T21:26:19.405Z [INFO] LMS API rodando na porta 3000
+2026-12-15T21:26:21.744Z [INFO] Processando pagamento de 497 no cartão ****4444
+2026-12-15T21:26:21.776Z [INFO] Checkout concluído: matrícula 2 no curso "Docker"
+2026-12-15T21:26:21.783Z [INFO] Processando pagamento de 997 no cartão ****4444
