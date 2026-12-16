@@ -1,6 +1,6 @@
 # Playbook de Refatoração (Fase 3)
 
-Padrões concretos de transformação, um por anti-pattern do catálogo. Cada padrão traz **antes/depois**. Os exemplos usam Python/Flask e Node/Express; para outra stack, aplique a mesma ideia com a API equivalente.
+Padrões concretos de transformação, um por anti-pattern do catálogo. Cada padrão traz **antes/depois**. Os caminhos usados nos exemplos (`src/config/constants.py`, `src/controllers/validators.py`, `src/utils/time.py`, `src/utils/logger.js`) estão previstos nas estruturas-alvo de `mvc-guidelines.md`. Os exemplos usam Python/Flask e Node/Express; para outra stack, aplique a mesma ideia com a API equivalente.
 
 Princípios:
 - Prefira a **stdlib e o que o framework já traz** (Werkzeug, `crypto` do Node) a novas dependências.
@@ -104,7 +104,7 @@ Crie `.env.example` listando as variáveis **sem valores reais**. Se o projeto u
 
 ## P-03 — Decompor God Class em camadas MVC
 
-**Antes (`AppManager.js`):** uma classe que abre o banco, cria tabelas, faz seed, registra rotas e implementa checkout/relatório.
+**Antes (uma classe `*Manager` monolítica):** abre o banco, cria tabelas, faz seed, registra rotas e implementa checkout/relatório.
 
 **Depois:**
 ```js
@@ -202,22 +202,18 @@ def executar_query():
 ```
 **Depois:** remova a execução de SQL arbitrário (registre a remoção no relatório final). Todas as outras rotas citadas em findings AP-06/AP-10 seguem a matriz de acesso abaixo.
 
-### Matriz de acesso (obrigatória para AP-06/AP-10)
+### Matriz de acesso → middlewares
 
-Dê a **cada rota citada no finding** um nível. A matriz vira a checklist de ações da Fase 3 (uma ação por rota) e é impressa no plano.
+Os níveis e as regras da matriz estão no catálogo (seção "Matriz de acesso"), que a Fase 2 já usou para escrever a *Recommendation*. Aqui fica só a implementação: cada nível vira um middleware, e cada rota da matriz vira uma ação da checklist da Fase 3.
 
-| Nível | Quando usar | Exemplos | Middleware |
-|---|---|---|---|
-| público | Anônima por natureza | `POST /login`, cadastro de conta, `GET /health`, leitura de catálogo público | nenhum |
-| autenticado | Ação do próprio usuário. Se o corpo traz o id do dono (`usuario_id`), ele precisa ser o do token (ou o chamador é admin) | `POST /pedidos`, `POST /tasks` | `require_auth` |
-| dono ou admin | Rota com `<id>` de uma conta ou de dados de uma conta | `GET/PUT/DELETE /users/<id>` (inclui **troca de senha e e-mail**), `GET /pedidos/usuario/<id>` | `require_self_or_admin` |
-| admin | Dados de todos, catálogo, status, papéis, relatórios, reset | `GET /usuarios`, `GET /pedidos`, `PUT /pedidos/<id>/status`, `POST/PUT/DELETE /produtos`, `/relatorios/*`, `/admin/*` | `require_admin` |
+| Nível (catálogo) | Middleware |
+|---|---|
+| público | nenhum |
+| autenticado | `require_auth` (+ conferir que o `<dono>_id` do corpo é o do token, ou admin) |
+| dono ou admin | `require_self_or_admin` (campos de privilégio continuam exigindo admin) |
+| admin | `require_admin` |
 
-Regras:
-1. A proteção vale para a **rota inteira**. Proteger só o campo `role` e deixar `PUT /users/<id>` aberto ainda permite que um anônimo troque a senha do admin.
-2. Dentro de uma rota "dono ou admin", campos de privilégio (`role`, `active`) continuam exigindo admin.
-3. Rota que o finding cita fica protegida. "Proteger só o `/admin/*` e registrar o resto como decisão de negócio" não resolve o finding. Proteger rota é exceção de contrato prevista (regra 3 do SKILL.md).
-4. Contrato: com credencial válida, a resposta é igual à da baseline. O login mantém as chaves originais e **acrescenta** `token`. Documente os headers no README/`api.http` e liste tudo em *Contract changes*.
+Contrato: com credencial válida, a resposta é igual à da baseline. O login mantém as chaves originais e **acrescenta** `token`. Documente os headers no README/`api.http` e liste tudo em *Contract changes*.
 
 **Python (Flask):**
 ```python
@@ -315,7 +311,7 @@ module.exports = ({ config, tokenService }) => {
   return { requireAuth, requireAdmin, requireSelfOrAdmin };
 };
 ```
-Token falso (`'fake-jwt-token-' + id`) → token assinado com HMAC do `SECRET_KEY` (como acima), mantendo a chave `token` na resposta. Mantenha o formato de erro do contrato (`erro`/`error`, JSON ou texto). Adicione `ForbiddenError` (403) ao error handler (P-08).
+Token previsível/fabricado (prefixo fixo + id, sem assinatura) → token assinado com HMAC do `SECRET_KEY` (como acima), mantendo a chave `token` na resposta. Mantenha o formato de erro do contrato (`erro`/`error`, JSON ou texto). Adicione `ForbiddenError` (403) ao error handler (P-08).
 
 **Validação:** para cada rota da matriz, (a) o request da baseline com credencial válida tem o mesmo status e as mesmas chaves; (b) sem credencial responde 401; (c) nas rotas "dono ou admin", o token de **outro** usuário recebe 403. Rode também o cenário de Impact do finding, ex.: `PUT /users/1 {"password":"x"}` anônimo → 401, e o login do admin com a senha original continua funcionando.
 
@@ -447,13 +443,13 @@ def criar_pedido(db, notifier, dados):
 
 ### P-09b — Efeito inverso: devolver o estoque no cancelamento
 
-Aplica-se quando o código legado **anuncia** um efeito que não executa (`print("... cancelado. Devolver estoque.")`, comentário, `TODO`) ou quando uma operação de desfazer (cancelar, estornar, remover item) não reverte o que a criação fez (estoque, saldo, vagas). O efeito anunciado é requisito: mover o log para um `notification_service` não resolve o finding.
+Aplica-se quando o código legado **anuncia** um efeito que não executa (log ou print dizendo "cancelado — repor itens", comentário, `TODO`) ou quando uma operação de desfazer (cancelar, estornar, remover item) não reverte o que a criação fez (estoque, saldo, vagas). O efeito anunciado é requisito: mover o log para um `notification_service` não resolve o finding.
 
 **Antes:**
 ```python
 models.atualizar_status_pedido(pedido_id, novo_status)
 if novo_status == "cancelado":
-    print("NOTIFICAÇÃO: Pedido " + str(pedido_id) + " cancelado. Devolver estoque.")
+    log("pedido %s cancelado; TODO repor itens no estoque" % pedido_id)
 ```
 **Depois (Python, sqlite3):**
 ```python
@@ -543,7 +539,7 @@ Aplica-se a todo `DELETE` de um registro "pai" referenciado por outras tabelas (
 **Antes:**
 ```js
 db.run('DELETE FROM users WHERE id = ?', [id], () => {
-  res.send('Usuário deletado, mas as matrículas e pagamentos ficaram sujos no banco.');
+  res.send('Usuário removido (registros dependentes não foram tratados).');
 });
 ```
 **Depois (Node):**
@@ -573,7 +569,7 @@ def delete_user(user_id):
 **Regras:**
 1. Mapeie os dependentes pelo schema (`grep -n "<pai>_id"`) e apague na ordem neto → filho → pai, **dentro de uma única transação**.
 2. Se o domínio exige manter o histórico (ex.: financeiro), use soft delete ou anonimização do pai, também em transação — mas nunca deixe linhas apontando para um id que não existe.
-3. A resposta descreve o que de fato aconteceu. Mensagem que admitia o defeito ("ficaram sujos no banco") é trocada e listada em *Contract changes* (regra 3 do SKILL.md). Status code e tipo do corpo continuam os mesmos.
+3. A resposta descreve o que de fato aconteceu. Mensagem que admitia o defeito ("registros dependentes não foram tratados") é trocada e listada em *Contract changes* (regra 3 do SKILL.md). Status code e tipo do corpo continuam os mesmos.
 4. Valide: após o `DELETE`, `SELECT COUNT(*)` nas tabelas dependentes com o id apagado retorna 0.
 
 ## P-11 — Injeção de dependência no lugar de estado global
@@ -710,7 +706,7 @@ Mantenha as **mensagens de erro e a ordem das checagens** originais para não mu
 
 **Antes:**
 ```js
-let u = req.body.usr; let e = req.body.eml; let cc = req.body.card;
+let u = req.body.nm; let e = req.body.em; let cc = req.body.card;
 ```
 ```python
 import os, sys, json, datetime   # só datetime é usado
@@ -722,17 +718,27 @@ def is_admin(self):
 ```
 **Depois:**
 ```js
-const { usr: name, eml: email, pwd: password, c_id: courseId, card } = req.body; // contrato externo preservado
+const { nm: name, em: email, card } = req.body; // nomes internos claros; contrato externo (nm/em) preservado
 ```
 ```python
 from datetime import datetime
 def is_admin(self) -> bool:
     return self.role == "admin"
 ```
-Remova arquivos legados substituídos (ex.: `controllers.py` antigo, `AppManager.js`, `utils.js`) depois que nada mais os importa.
+Remova arquivos legados substituídos (ex.: o `controllers.py` monolítico antigo, a classe `*Manager`, um `utils.js` genérico) depois que nada mais os importa.
 
 ---
 
-## Ordem recomendada de aplicação
+## Em que passo da Fase 3 entra cada padrão
 
-1. P-02 (config) → 2. P-11 (conexão/deps) → 3. P-01, P-04, P-05 (models seguros) → 4. P-07, P-10 (dados eficientes e transacionais) → 5. P-09, P-15 (controllers) → 6. P-03 (rotas finas + composition root) → 7. P-08, P-06 (middlewares) → 8. P-12, P-13, P-14, P-16 (modernização e limpeza) → 9. Validação.
+A ordem de execução é **só** a do SKILL.md §3.3. Este mapa diz onde cada padrão é aplicado dentro dela:
+
+| Passo do SKILL.md §3.3 | Padrões |
+|---|---|
+| 1. Config | P-02 |
+| 2. Camada de dados | P-11 (conexão/deps), P-01, P-04, P-05, P-07, P-10, P-10b |
+| 3. Controllers e services | P-09, P-09b, P-15 |
+| 4. Views/Routes | P-03 (rotas finas) |
+| 5. Middlewares | P-08, P-06 |
+| 6. Entry point / composition root | P-03 (composition root), P-11 (injeção) |
+| 7. Modernização e limpeza | P-12, P-13, P-14, P-16 |

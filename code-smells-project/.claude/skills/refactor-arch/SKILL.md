@@ -1,8 +1,9 @@
 ---
 name: refactor-arch
-description: Use when a backend codebase (any language or framework) needs an architecture audit and a refactor into MVC — legacy or monolithic APIs, God classes, SQL built by string concatenation, hardcoded secrets, business logic inside routes, N+1 queries, deprecated APIs. Produces a severity-ranked audit report with exact file:line, asks for confirmation, then restructures into Models / Views(Routes) / Controllers and proves the app still boots and every endpoint still answers. Not for frontend/UI code, libraries without an HTTP entry point, or quick single-bug fixes.
-argument-hint: "[report-output-path]"
-disable-model-invocation: true
+description: Use when a backend codebase (any language or framework) needs an architecture audit and a refactor into MVC — legacy or monolithic APIs, God classes, SQL built by string concatenation, hardcoded secrets, business logic inside routes, N+1 queries, deprecated APIs. Produces a severity-ranked audit report with exact file:line, asks for confirmation, then restructures into Models / Views(Routes) / Controllers and proves the app still boots and every endpoint still answers. Not for frontend/UI code, libraries without an HTTP entry point, or quick single-bug fixes. Run only when the user explicitly asks for it.
+compatibility: Any agent that supports Agent Skills and can run shell commands. Needs bash, grep, find, curl and the target project runtime (e.g. python, node) to boot the app during validation.
+metadata:
+  argument: "optional path where the Phase 2 audit report is saved"
 ---
 
 # refactor-arch — Auditoria e Refatoração Arquitetural para MVC
@@ -20,11 +21,12 @@ Você é um arquiteto de software sênior. Seu trabalho tem **3 fases sequenciai
 
 ## Quick Start
 
-```bash
-cd <projeto>
-claude "/refactor-arch"                              # relatório em ./audit-report.md
-claude "/refactor-arch ../reports/audit-project-1.md" # relatório em caminho escolhido
-```
+Execute a partir da raiz do projeto a ser refatorado, invocando a skill `refactor-arch` pelo mecanismo de skills do agente em uso. A skill recebe **um argumento opcional**: o caminho do relatório da Fase 2.
+
+- Com argumento (recomendado: um caminho fora do código do projeto, ex.: `../reports/audit-project-1.md`) → o relatório é salvo nele.
+- Sem argumento → `./audit-report.md`, com aviso ao usuário.
+
+Esta skill só roda quando o usuário pede explicitamente; não a acione por conta própria só porque o código tem problemas.
 
 ## Resources
 
@@ -33,18 +35,20 @@ Cada fase carrega apenas os arquivos de referência de que precisa.
 | Fase | Objetivo | Referências a ler (caminhos relativos a esta skill) |
 |---|---|---|
 | 1 — Análise | Detectar stack, domínio, arquitetura e inventário de endpoints | `references/project-analysis.md` |
-| 2 — Auditoria | Cruzar o código com o catálogo, gerar o relatório e **pausar** | `references/anti-patterns-catalog.md`, `references/audit-report-template.md` |
+| 2 — Auditoria | Cruzar o código com o catálogo, gerar o relatório e **pausar** | `references/anti-patterns-catalog.md` (inclui a matriz de acesso usada nas *Recommendations* de AP-06/AP-10), `references/audit-report-template.md` |
 | 3 — Refatoração | Reestruturar para MVC e validar boot + endpoints | `references/mvc-guidelines.md`, `references/refactoring-playbook.md` |
 
-**Argumento:** `$ARGUMENTS` é o caminho onde salvar o relatório da Fase 2. Se vazio, use `audit-report.md` na raiz do projeto. Crie o diretório se não existir.
+**Argumento:** o texto passado junto com a invocação da skill é o caminho onde salvar o relatório da Fase 2 (se o agente não repassa argumentos, procure o caminho na mensagem do usuário). Se não houver caminho, use `audit-report.md` na raiz do projeto e avise, na mensagem final da Fase 2, que o arquivo está dentro do projeto e não faz parte do código refatorado (a Fase 3 não o move nem o apaga). Crie o diretório se não existir.
 
-**Raiz do projeto:** o diretório de trabalho atual. Ignore sempre: `.claude/`, `.git/`, `node_modules/`, `.venv/`, `venv/`, `__pycache__/`, `dist/`, `build/`, arquivos `*.db`, lockfiles.
+**Raiz do projeto:** o diretório de trabalho atual. Ignore sempre: diretórios de configuração de agentes e skills (`.claude/`, `.agents/`, `.codex/`, `.gemini/`, `.cursor/`), `.git/`, `node_modules/`, `.venv/`, `venv/`, `__pycache__/`, `dist/`, `build/`, arquivos `*.db`, lockfiles.
+
+**Comandos de busca:** os `grep`/`find` das referências são escritos para **bash** (`bash -c '...'` se o shell for zsh/fish), com globs entre aspas (`--include='*.py'`) e os diretórios ignorados excluídos via `$EXCL` (definido em `references/project-analysis.md` §1). Nunca conte resultados vindos de dependências instaladas.
 
 ## Regras invioláveis
 
 1. **Nenhum arquivo do projeto é criado, alterado ou apagado antes da confirmação explícita do usuário ao final da Fase 2.** A única escrita permitida antes disso é o arquivo do relatório.
 2. **Todo finding tem evidência:** arquivo e linha(s) exatos, conferidos lendo o arquivo (ou `grep -n`). Nunca estime linhas.
-3. **O contrato HTTP é preservado:** mesmas rotas, mesmos métodos, mesmos nomes de campos e formatos de resposta de sucesso. Exceções permitidas (e obrigatoriamente listadas no relatório final): remoção de dados sensíveis das respostas (senhas, hashes, segredos), remoção de endpoints perigosos, exigência de credencial nas rotas citadas em findings AP-06/AP-10 (com credencial válida a resposta é a da baseline) e campo `token` acrescentado ao login, corpo de erros padronizado, e mensagem de sucesso que descrevia o defeito corrigido (ex.: "dados ficaram sujos no banco").
+3. **O contrato HTTP é preservado:** mesmas rotas, mesmos métodos, mesmos nomes de campos e formatos de resposta de sucesso. Exceções permitidas (e obrigatoriamente listadas no relatório final): remoção de dados sensíveis das respostas (senhas, hashes, segredos), remoção de endpoints perigosos, exigência de credencial nas rotas citadas em findings AP-06/AP-10 (com credencial válida a resposta é a da baseline) e campo `token` acrescentado ao login, corpo de erros padronizado, e mensagem de sucesso que admitia o defeito corrigido (ex.: uma resposta dizendo que os dados ficaram inconsistentes).
 4. **A Fase 3 só termina com validação executada de verdade** (app sobe + endpoints respondem). Nunca declare sucesso sem ter rodado.
 5. **Seja agnóstico:** decida tudo a partir do que a Fase 1 detectou. Não assuma Python, Flask, Node ou Express.
 6. **O relatório salvo é a saída da Fase 2.** Depois da confirmação, findings, numeração, ordem, Summary e Total não mudam. Se a Fase 3 provar que um finding é falso positivo, acrescente ao fim do relatório a seção `## Phase 3 notes` (formato no template) e não toque no resto.
@@ -55,7 +59,7 @@ Cada fase carrega apenas os arquivos de referência de que precisa.
 
 1. Leia `references/project-analysis.md` e siga as heurísticas.
 2. Liste os arquivos-fonte (respeitando os ignorados) e conte as linhas.
-3. Leia **todos** os arquivos-fonte por completo. Projetos-alvo costumam ser pequenos; se passar de ~40 arquivos, priorize entry point, rotas, models e config, e amostre o resto.
+3. Leia **todos** os arquivos-fonte por completo. Projetos-alvo costumam ser pequenos; se passar de ~40 arquivos, leia por completo entry point, rotas, models e config e amostre o resto — mas a Fase 2 roda os `grep` do catálogo em **todos** os arquivos-fonte e lê cada trecho apontado, e o bloco da Fase 1 informa `<N> files analyzed (<M> read in full)`.
 4. Monte o **inventário de endpoints** (método + caminho + arquivo:linha do handler). Ele será usado na validação da Fase 3.
 5. Imprima na conversa, antes de iniciar a Fase 2, exatamente este bloco (valores preenchidos):
 
@@ -110,7 +114,7 @@ Leia `references/mvc-guidelines.md` e `references/refactoring-playbook.md` antes
 2. Se existir script de seed, rode-o para ter dados.
 3. Suba a aplicação em background **de forma que você consiga encerrá-la depois sem matar outros processos** (ex.: `setsid <cmd> & echo $!` e depois `kill -- -<pid>`). Não use `pkill`/`killall` por nome.
 4. Chame cada endpoint do inventário (`curl -s -w '%{http_code}'`) com payloads válidos e ao menos um inválido. Salve status + corpo em um arquivo temporário **fora do projeto**.
-5. **Cenários de Impact.** Para cada finding CRITICAL/HIGH, escreva um cenário por consequência descrita no campo *Impact* (e por comportamento observável citado na *Description*, ex.: "estoque nunca devolvido"):
+5. **Cenários de Impact.** Para cada finding CRITICAL/HIGH, escreva um cenário por consequência descrita no campo *Impact* (e por comportamento observável citado na *Description*, ex.: "o cancelamento não desfaz o efeito da criação"):
    - consequência de segurança ou de dados → sequência de requests e/ou consulta ao banco, com o resultado que provaria que ela não acontece mais (ex.: `PUT /users/1 {"password":"x"}` anônimo e depois `POST /login` com `x` → hoje 200 e login aceito; esperado: 401 e login recusado);
    - consequência só de manutenção (testabilidade, acoplamento) → verificação estrutural (`grep`/arquivo:linha).
 
@@ -121,24 +125,25 @@ Leia `references/mvc-guidelines.md` e `references/refactoring-playbook.md` antes
 1. Escolha a estrutura-alvo em `mvc-guidelines.md` correspondente à stack detectada.
 2. Se o projeto **já tem camadas** (ex.: `models/`, `routes/`, `services/`), reaproveite-as: mova responsabilidades para o lugar certo, introduza o que falta (controllers, config, error handler) e não reescreva o que já está correto.
 3. Mapeie cada finding do relatório para um padrão do playbook. Imprima esse mapa (finding → padrão → arquivos afetados) antes de começar.
-4. Para cada finding **CRITICAL/HIGH**, quebre a *Recommendation* em ações atômicas — uma por operação ou local citado (ex.: F-07a "checkout em transação", F-07b "exclusão de usuário em transação com dependentes"). Em findings AP-06/AP-10, monte a matriz de acesso do P-06 e crie **uma ação por rota citada** (ex.: F-10c `PUT /usuarios/<id>` → dono ou admin). Efeito anunciado e não executado (ex.: "Devolver estoque") também vira ação própria (P-09b). Imprima essa checklist. **A recomendação é aplicada inteira:** um finding só conta como resolvido quando todas as suas ações estão feitas **e** os seus cenários de Impact (3.1.5) deixaram de reproduzir.
+4. Para cada finding **CRITICAL/HIGH**, quebre a *Recommendation* em ações atômicas — uma por operação ou local citado (ex.: F-07a "criação do pedido em transação", F-07b "exclusão do registro pai em transação com dependentes"). Em findings AP-06/AP-10, use a matriz de acesso do catálogo (já registrada na *Recommendation*) e crie **uma ação por rota citada** (ex.: F-10c `PUT /<recurso-de-conta>/<id>` → dono ou admin). Efeito anunciado e não executado (ex.: log "devolver saldo" sem a devolução) também vira ação própria (P-09b). Imprima essa checklist. **A recomendação é aplicada inteira:** um finding só conta como resolvido quando todas as suas ações estão feitas **e** os seus cenários de Impact (3.1.5) deixaram de reproduzir.
+5. Findings **MEDIUM/LOW** também são corrigidos (uma ação por finding, verificada por `grep`/arquivo:linha). Só podem ficar pendentes se a correção mudaria o contrato HTTP fora das exceções da regra 3 ou se dependem de decisão de negócio; nesse caso recebem ✗ com o motivo em *Findings addressed*.
 
 ### 3.3 Execução (incremental)
-Aplique nesta ordem, verificando que o código ainda importa/compila a cada passo:
+Aplique nesta ordem — **esta é a única ordem de execução**; o playbook só indica qual P-xx entra em cada passo — verificando que o código ainda importa/compila a cada passo:
 1. Config (segredos e parâmetros via ambiente) + `.env.example`.
 2. Camada de dados (conexão, schema/seed, models com queries parametrizadas, sem N+1).
 3. Controllers (fluxo e regras de negócio) e services auxiliares (notificação, pagamento, hashing).
 4. Views/Routes (somente binding HTTP → controller → resposta).
-5. Middlewares: error handler centralizado; autenticação/autorização de **todas** as rotas da matriz de acesso (P-06), não só das administrativas.
+5. Middlewares: error handler centralizado; autenticação/autorização de **todas** as rotas da matriz de acesso (catálogo; implementação no P-06), não só das administrativas.
 6. Entry point / composition root. **O comando de start original continua funcionando** (ex.: `python app.py`, `npm start`).
-7. Remova os arquivos legados que ficaram vazios ou substituídos e imports mortos. Atualize manifestos se adicionou dependência.
+7. Modernização e limpeza (APIs deprecated, constantes, logging, nomes). Remova os arquivos legados que ficaram vazios ou substituídos e imports mortos. Atualize manifestos se adicionou dependência.
 
 ### 3.4 Validação (obrigatória)
 1. Suba a aplicação com o comando de start original. Deve iniciar sem erro/traceback.
 2. Repita **os mesmos requests** da baseline. Compare: status code e chaves do JSON de sucesso devem ser iguais. Nas rotas que passaram a exigir credencial, repita o request com credencial válida (deve bater com a baseline) e sem credencial (401). Diferenças só são aceitas se estiverem nas exceções da regra 3 — liste cada uma.
 3. **Rode de novo cada cenário de Impact (3.1.5)** e registre antes → depois. O finding só recebe ✓ quando **todos** os seus cenários deixaram de reproduzir. Código reorganizado, `grep` limpo ou ação marcada não bastam: se o cenário ainda reproduz (ex.: troca anônima de senha ainda responde 200), o finding continua aberto e você volta à 3.3.
-4. Re-execute a varredura dos sinais de detecção dos findings corrigidos (`grep`) e confira **cada ação** da checklist de 3.2.4 no código (arquivo:linha). Nenhuma ação de CRITICAL/HIGH pode ficar pendente por decisão própria — nem com justificativa em comentário. Se uma ação realmente depender de decisão de negócio, pergunte ao usuário antes de encerrar; se ele aprovar adiar, marque-a com ✗ na saída e a linha "No CRITICAL/HIGH anti-patterns remaining" também fica ✗.
-5. Para ações que corrigem integridade de dados (transação, exclusão com dependentes, estoque), prove com o banco: ex.: após o `DELETE`, contagem 0 nas tabelas dependentes; após cancelar, estoque igual ao de antes do pedido.
+4. Re-execute a varredura dos sinais de detecção dos findings corrigidos (`grep`) e confira **cada ação** das checklists de 3.2.4 e 3.2.5 no código (arquivo:linha). Nenhuma ação de CRITICAL/HIGH pode ficar pendente por decisão própria — nem com justificativa em comentário. Se uma ação realmente depender de decisão de negócio, pergunte ao usuário antes de encerrar; se ele aprovar adiar, marque-a com ✗ na saída e a linha "No CRITICAL/HIGH anti-patterns remaining" também fica ✗.
+5. Para ações que corrigem integridade de dados (transação, exclusão com dependentes, efeito inverso), prove com o banco: ex.: após o `DELETE`, contagem 0 nas tabelas dependentes; após desfazer a operação, o saldo/quantidade volta ao valor de antes dela.
 6. Se algo falhar: corrija e repita 3.4 até passar. Encerre a aplicação ao final.
 
 ### 3.5 Saída
@@ -165,6 +170,7 @@ PHASE 3: REFACTORING COMPLETE
   ✓/✗ All endpoints respond correctly (<N>/<N> match baseline)
   ✓/✗ Impact of every CRITICAL/HIGH no longer reproduces (<N>/<N> scenarios)
   ✓/✗ No CRITICAL/HIGH anti-patterns remaining
+  ✓/✗ All MEDIUM/LOW findings addressed (<N>/<N>; pendentes listados com motivo)
 ================================
 ```
 
@@ -172,7 +178,7 @@ PHASE 3: REFACTORING COMPLETE
 
 ## Examples
 
-**Entrada:** `/refactor-arch ../reports/audit.md` em uma API Flask de 4 arquivos com SQL concatenado.
+**Entrada:** skill `refactor-arch` invocada com o argumento `../reports/audit.md` em uma API Flask de 4 arquivos com SQL concatenado.
 
 **Saída esperada (resumida):**
 ```
@@ -182,8 +188,8 @@ ARCHITECTURE AUDIT REPORT → CRITICAL: 4 | HIGH: 3 | MEDIUM: 4 | LOW: 3
 Proceed with refactoring (Phase 3)? [y/n]
 > y
 PHASE 3: REFACTORING COMPLETE → src/{config,models,views,controllers,middlewares}
-  ✓ F-05 PUT /usuarios/1 anônimo trocando senha → antes 200 → depois 401
-  ✓ Application boots  ✓ 20/20 endpoints match baseline  ✓ 12/12 Impact scenarios  ✓ No CRITICAL/HIGH remaining
+  ✓ F-05 PUT /<contas>/1 anônimo trocando senha → antes 200 → depois 401
+  ✓ Application boots  ✓ 20/20 endpoints match baseline  ✓ 12/12 Impact scenarios  ✓ No CRITICAL/HIGH remaining  ✓ 8/8 MEDIUM/LOW addressed
 ```
 
 ## Erros comuns (evite)
@@ -200,9 +206,9 @@ PHASE 3: REFACTORING COMPLETE → src/{config,models,views,controllers,middlewar
 | Declarar "endpoints OK" sem rodar | Validação = processo rodando + requests reais + comparação com a baseline. |
 | Aplicar só parte da recomendação de um HIGH (ex.: transação no checkout, mas não na exclusão) | Quebre a recomendação em ações (3.2.4) e só marque ✓ quando todas estiverem feitas. |
 | Apagar o pai e deixar filhos órfãos, mantendo a mensagem que admite o defeito | Playbook P-10b: dependentes + pai na mesma transação e resposta honesta. |
-| Proteger só `/admin/*` e deixar as outras rotas do finding de autenticação "para decisão de negócio" | Matriz de acesso do P-06: cada rota citada recebe um nível. Exigir credencial já é exceção da regra 3. |
+| Proteger só `/admin/*` e deixar as outras rotas do finding de autenticação "para decisão de negócio" | Matriz de acesso (catálogo, seção "Matriz de acesso"): cada rota citada recebe um nível. Exigir credencial já é exceção da regra 3. |
 | Proteger o campo `role` e deixar `PUT /users/<id>` aberto (qualquer um troca a senha do admin) | A proteção é da rota inteira (dono ou admin); campos de privilégio exigem admin. |
-| Mover o log "Devolver estoque" para um service sem devolver o estoque | P-09b: o efeito anunciado é requisito; estoque acompanha a transição, na mesma transação. |
+| Mover um log que anuncia um efeito (ex.: "devolver saldo/vagas/estoque") para um service sem executar o efeito | P-09b: o efeito anunciado é requisito; ele acompanha a transição de estado, na mesma transação. |
 | Marcar ✓ porque o código mudou ou o `grep` ficou limpo | ✓ só quando o cenário de Impact (3.1.5) não reproduz mais (3.4.3). |
 | Deixar o processo do servidor rodando | Sempre encerre o grupo de processos que você iniciou. |
 | Introduzir dependência pesada nova | Prefira a stdlib e o que o framework já traz (ex.: hashing do Werkzeug, `crypto.scrypt` do Node). |

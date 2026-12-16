@@ -6,12 +6,12 @@ O relatório é salvo em Markdown no caminho recebido como argumento e impresso 
 
 1. **Ordem:** todos os CRITICAL, depois HIGH, depois MEDIUM, depois LOW.
 2. **ID do finding:** `F-01`, `F-02`... na ordem em que aparecem (já ordenados).
-3. **File:** caminho relativo à raiz do projeto + linha(s) exatas. Formatos aceitos: `app.py:7`, `models.py:28-41`, `models.py:28,48,58`. Vários arquivos: um por linha no campo, separados por `; `.
-4. **Domain:** o mesmo domínio descrito na Fase 1 (ex.: "Task Manager (tarefas, categorias, usuários, relatórios)").
+3. **File:** caminho relativo à raiz do projeto + linha(s) exatas. Formatos aceitos: `app.py:7`, `models.py:28-41`, `models.py:28,48,58`. Vários arquivos: na mesma linha do campo, separados por `; ` (ex.: `models.py:28,48; app.py:7`).
+4. **Domain:** o mesmo domínio descrito na Fase 1 (ex.: "Biblioteca (livros, empréstimos, membros)").
 5. **Anti-pattern:** ID e nome do catálogo (ex.: `AP-01 SQL Injection`).
 6. **Description:** o que foi encontrado, citando o trecho problemático (curto, entre crases).
-7. **Impact:** consequência concreta (segurança, manutenção, performance). Em CRITICAL/HIGH, escreva-a como cenário observável: quem faz o quê e o que acontece (ex.: "cliente anônimo envia `PUT /users/1` com `password` e passa a logar como admin"; "cancelar um pedido não devolve o estoque dos itens"). Se há mais de uma consequência, liste cada uma separada por `; `. A Fase 3 reproduz cada cenário antes e confere que ele deixou de acontecer depois.
-8. **Recommendation:** ação + referência ao padrão do playbook (`P-xx`). Quando o finding cobre mais de uma operação ou local (ex.: checkout **e** exclusão), nomeie cada ação explicitamente — a Fase 3 transforma cada uma em um item verificável. Em findings AP-06/AP-10, liste **cada rota** com seu nível de acesso (matriz do P-06), sem deixar rota citada "para decisão de negócio".
+7. **Impact:** consequência concreta (segurança, manutenção, performance). Em CRITICAL/HIGH, escreva-a como cenário observável: quem faz o quê e o que acontece (ex.: "cliente anônimo envia `PUT /users/1` com `password` e passa a logar como admin"; "cancelar um empréstimo não devolve o exemplar ao acervo"). Se há mais de uma consequência, liste cada uma separada por `; `. A Fase 3 reproduz cada cenário antes e confere que ele deixou de acontecer depois.
+8. **Recommendation:** ação + referência ao padrão do playbook (`P-xx`). Quando o finding cobre mais de uma operação ou local (ex.: checkout **e** exclusão), nomeie cada ação explicitamente — a Fase 3 transforma cada uma em um item verificável. Em findings AP-06/AP-10, liste **cada rota** com seu nível de acesso (seção "Matriz de acesso" do catálogo), sem deixar rota citada "para decisão de negócio".
 9. **Summary** confere com a contagem real dos findings.
 10. A seção **Deprecated APIs** é obrigatória (lista ou "Nenhuma API deprecated detectada").
 11. Idioma: rótulos em inglês (como abaixo); descrições podem ser em português.
@@ -80,12 +80,12 @@ A seção `## Phase 3 notes` só aparece se a Fase 3 encontrar falso positivo (r
 ## Exemplo de finding bem preenchido
 
 ```markdown
-### F-01 [CRITICAL] SQL Injection em queries de produtos, usuários e pedidos
+### F-01 [CRITICAL] SQL Injection em queries de login, busca e empréstimos
 - **Anti-pattern:** AP-01 SQL Injection
-- **File:** models.py:28,48-49,58-60,68,92,110,127-128
-- **Description:** Queries montadas por concatenação com dados do request, ex.: `"SELECT * FROM usuarios WHERE email = '" + email + "' AND senha = '" + senha + "'"`.
-- **Impact:** Bypass de login com `' OR '1'='1` e leitura/alteração arbitrária do banco.
-- **Recommendation:** Usar queries parametrizadas com placeholders `?` em todos os acessos (Playbook P-01).
+- **File:** models.py:28,48-49,58-60; routes.py:112
+- **Description:** Queries montadas por concatenação com dados do request, ex.: `"SELECT * FROM members WHERE email = '" + email + "' AND password = '" + password + "'"`.
+- **Impact:** cliente anônimo envia `POST /login` com email `' OR '1'='1' --` e entra como o primeiro usuário (admin); cliente anônimo envia `GET /books?q=' ; DELETE FROM loans; --` e apaga os empréstimos.
+- **Recommendation:** Usar queries parametrizadas com placeholders `?` em todos os acessos — login (`models.py:28`), busca (`models.py:48-49`), empréstimos (`models.py:58-60`, `routes.py:112`) (Playbook P-01).
 ```
 
 ## Exemplo de finding mal preenchido (não faça)

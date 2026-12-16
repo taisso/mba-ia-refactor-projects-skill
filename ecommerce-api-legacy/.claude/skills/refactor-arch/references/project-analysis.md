@@ -4,19 +4,23 @@ Objetivo: descobrir **o que** é o projeto (linguagem, framework, banco, domíni
 
 ## 1. Inventário de arquivos
 
+Todos os comandos desta skill são escritos para **bash** (se o shell for zsh/fish, rode via `bash -c '...'`). Defina uma vez os diretórios ignorados e use `$EXCL` em todo `grep -r`; deixe os globs de `--include` entre aspas:
+
 ```bash
+EXCL="--exclude-dir=.git --exclude-dir=.claude --exclude-dir=.agents --exclude-dir=.codex --exclude-dir=.gemini --exclude-dir=.cursor --exclude-dir=node_modules --exclude-dir=.venv --exclude-dir=venv --exclude-dir=__pycache__ --exclude-dir=dist --exclude-dir=build"
+
 # Arquivos-fonte (ajuste as extensões ao que existir)
 find . -type f \( -name '*.py' -o -name '*.js' -o -name '*.ts' -o -name '*.mjs' -o -name '*.cjs' \
   -o -name '*.go' -o -name '*.java' -o -name '*.rb' -o -name '*.php' -o -name '*.cs' \) \
-  -not -path './.claude/*' -not -path './.git/*' -not -path '*/node_modules/*' \
+  -not -path './.claude/*' -not -path './.agents/*' -not -path './.codex/*' -not -path './.gemini/*' -not -path './.cursor/*' -not -path './.git/*' -not -path '*/node_modules/*' \
   -not -path '*/.venv/*' -not -path '*/venv/*' -not -path '*/__pycache__/*' \
   -not -path '*/dist/*' -not -path '*/build/*' | sort
 
-# Linhas por arquivo
-... | xargs wc -l
+# Linhas por arquivo (mesmo find, terminando em)
+... | sort | xargs wc -l
 ```
 
-- Conte apenas código-fonte da aplicação. Não conte lockfiles, `.http`, `README`, dependências instaladas nem a própria skill.
+- Conte apenas código-fonte da aplicação. Não conte lockfiles, `.http`, `README`, dependências instaladas nem a própria skill (nem outras configurações de agente).
 - Arquivos `__init__.py` vazios contam como arquivos, mas não acrescentam LOC relevantes.
 
 ## 2. Linguagem e versão
@@ -75,19 +79,21 @@ Use o padrão do framework detectado e registre `MÉTODO caminho → arquivo:lin
 
 | Framework | Comando |
 |---|---|
-| Flask | `grep -rnE "@[a-zA-Z_]+\.route\(|add_url_rule\(" --include=*.py .` |
-| FastAPI | `grep -rnE "@[a-zA-Z_]+\.(get|post|put|patch|delete)\(" --include=*.py .` |
-| Express | `grep -rnE "(app|router|[a-zA-Z]+Router)\.(get|post|put|patch|delete|all)\(" --include=*.js .` |
-| Django | `grep -rn "path(" */urls.py` |
+| Flask | `grep -rnE "@[a-zA-Z_]+\.(route|get|post|put|patch|delete)\(|add_url_rule\(" $EXCL --include='*.py' .` |
+| FastAPI | `grep -rnE "@[a-zA-Z_]+\.(get|post|put|patch|delete)\(" $EXCL --include='*.py' .` |
+| Express | `grep -rnE "\.(get|post|put|patch|delete|all|route)\(\s*['\"\`]/" $EXCL --include='*.js' --include='*.ts' .` |
+| Django | `grep -rn "path(" $EXCL --include='urls.py' .` |
+
+Confira a contagem: nenhum resultado pode vir de dependências instaladas. Se vier, o `$EXCL` não foi aplicado.
 
 Inclua prefixos de `Blueprint(url_prefix=...)` / `app.use('/prefix', router)`. Arquivos `.http`, coleções Postman ou o README podem trazer exemplos de payload — use-os na validação.
 
 ## 7. Domínio da aplicação
 
-Infira pelo vocabulário de tabelas, rotas e models. Descreva em uma linha com as entidades principais. Exemplos:
-- `produtos`, `pedidos`, `usuarios`, `itens_pedido` → "E-commerce API (produtos, pedidos, usuários)".
-- `courses`, `enrollments`, `payments`, `/checkout` → "LMS com checkout de cursos (cursos, matrículas, pagamentos)".
-- `tasks`, `categories`, `users`, `/reports` → "Task Manager (tarefas, categorias, usuários, relatórios)".
+Infira pelo vocabulário de tabelas, rotas e models. Descreva em uma linha: **tipo de aplicação + entidades principais**, usando os nomes que aparecem no código. Exemplos de formato:
+- `books`, `loans`, `members`, `/returns` → "Biblioteca (livros, empréstimos, membros)".
+- `pacientes`, `consultas`, `medicos`, `/agenda` → "Agendamento clínico (pacientes, consultas, médicos)".
+- `posts`, `comments`, `authors` → "Blog API (posts, comentários, autores)".
 
 ## 8. Classificação da arquitetura atual
 
@@ -98,7 +104,7 @@ Infira pelo vocabulário de tabelas, rotas e models. Descreva em uma linha com a
 | **Parcialmente em camadas** | Models ORM e rotas separados, porém rotas concentram regra de negócio/serialização; sem controllers, sem config, sem error handler central. |
 | **Em camadas (MVC)** | Rotas finas → controllers → models; config isolada; erros centralizados. |
 
-Justifique com 1 evidência (ex.: "`AppManager.js` cria schema, seed e registra rotas").
+Justifique com 1 evidência (ex.: "`<Arquivo>.js` cria schema, faz seed e registra rotas").
 
 ## 9. Checklist de saída da Fase 1
 
@@ -106,6 +112,6 @@ Justifique com 1 evidência (ex.: "`AppManager.js` cria schema, seed e registra 
 - [ ] Banco + estilo de acesso + tabelas
 - [ ] Domínio em uma linha
 - [ ] Classificação da arquitetura com evidência
-- [ ] Número de arquivos e LOC conferidos com `wc -l`
+- [ ] Número de arquivos e LOC conferidos com `wc -l` (e quantos foram lidos por completo, se houve amostragem)
 - [ ] Inventário completo de endpoints com arquivo:linha
 - [ ] Comando de start e porta

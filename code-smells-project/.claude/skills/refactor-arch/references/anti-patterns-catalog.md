@@ -9,6 +9,10 @@ Escala de severidade:
 - **LOW** — legibilidade, nomes, magic numbers, logging improvisado, código morto.
 
 > Os comandos `grep` são pontos de partida. **Sempre leia o trecho** para confirmar antes de registrar.
+>
+> Rode-os em **bash** a partir da raiz do projeto, depois de definir `EXCL` (diretórios ignorados), como em `project-analysis.md` §1:
+> `EXCL="--exclude-dir=.git --exclude-dir=.claude --exclude-dir=.agents --exclude-dir=.codex --exclude-dir=.gemini --exclude-dir=.cursor --exclude-dir=node_modules --exclude-dir=.venv --exclude-dir=venv --exclude-dir=__pycache__ --exclude-dir=dist --exclude-dir=build"`
+> Os globs de `--include` ficam sempre entre aspas (em zsh, `--include=*.py` sem aspas falha ou é expandido pelo shell).
 
 ## Índice
 
@@ -23,9 +27,9 @@ Escala de severidade:
 | AP-07 | Regra de negócio na rota / camada de dados (fat route, anemic layers) | HIGH | P-09 |
 | AP-08 | Estado global mutável / acoplamento sem injeção de dependência | HIGH | P-11 |
 | AP-09 | Operação multi-etapa sem transação / callback hell | HIGH | P-10 |
-| AP-10 | Autenticação falsa ou ausente em rotas que exigem identidade | HIGH | P-06 |
+| AP-10 | Autenticação falsa ou ausente em rotas que exigem identidade (sem tomada de conta nem vazamento de dado sensível) | HIGH | P-06 |
 | AP-11 | Query N+1 | MEDIUM | P-07 |
-| AP-12 | Tratamento de erro genérico/disperso, sem handler central | MEDIUM | P-08 |
+| AP-12 | Tratamento de erro genérico/disperso, sem handler central; middlewares mal usados | MEDIUM | P-08 |
 | AP-13 | Validação de entrada ausente ou duplicada | MEDIUM | P-15 |
 | AP-14 | Uso de API deprecated / obsoleta | MEDIUM | P-12 |
 | AP-15 | Lógica / serialização duplicada | MEDIUM | P-15 |
@@ -43,8 +47,8 @@ Escala de severidade:
 - `LIKE '%" + termo + "%'` em buscas.
 
 ```bash
-grep -rnE "execute\((f?\"|')[^\"']*(SELECT|INSERT|UPDATE|DELETE)[^\"']*(\"|')\s*\+|execute\(f\"|\.format\(" --include=*.py .
-grep -rnE "\.(run|get|all|query|exec)\(\s*(\`[^\`]*\\\$\{|['\"][^'\"]*['\"]\s*\+)" --include=*.js .
+grep -rnE "execute\((f?\"|')[^\"']*(SELECT|INSERT|UPDATE|DELETE)[^\"']*(\"|')\s*\+|execute\(f\"|\.format\(" $EXCL --include='*.py' .
+grep -rnE "\.(run|get|all|query|exec)\(\s*(\`[^\`]*\\\$\{|['\"][^'\"]*['\"]\s*\+)" $EXCL --include='*.js' --include='*.ts' .
 ```
 
 **Não é finding quando:** a query usa placeholders (`?`, `%s`, `:nome`, `$1`) e os valores vão em tupla/array separado; ou quando é ORM sem SQL cru.
@@ -55,12 +59,12 @@ grep -rnE "\.(run|get|all|query|exec)\(\s*(\`[^\`]*\\\$\{|['\"][^'\"]*['\"]\s*\+
 
 **Sinais:**
 - Literais atribuídos a `SECRET_KEY`, `password`, `pass`, `pwd`, `token`, `api_key`, `apiKey`, `*_KEY`, `smtp*`, `dbPass`, chaves com prefixo `pk_live`, `sk_live`.
-- `DEBUG = True`, `app.run(debug=True)` fixos no código (debug expõe console interativo).
+- `DEBUG = True`, `app.run(debug=True)` fixos no código (debug expõe console interativo). Registre **só aqui** (não repita como AP-14).
 - Seeds com senhas reais em código de produção.
 
 ```bash
-grep -rniE "(secret|passw|pwd|pass|token|api_?key|gateway|smtp)[a-z_]*['\"]?\s*[:=]\s*['\"][^'\"]{3,}" --include=*.py --include=*.js .
-grep -rnE "debug\s*=\s*True|DEBUG['\"]?\]?\s*=\s*True" --include=*.py .
+grep -rniE "(secret|passw|pwd|pass|token|api_?key|gateway|smtp)[a-z_]*['\"]?\s*[:=]\s*['\"][^'\"]{3,}" $EXCL --include='*.py' --include='*.js' --include='*.ts' .
+grep -rnE "debug\s*=\s*True|DEBUG['\"]?\]?\s*=\s*True" $EXCL --include='*.py' .
 ```
 
 **Não é finding quando:** o valor vem de `os.environ`/`process.env`/arquivo de config fora do VCS e o default é vazio ou gerado em runtime.
@@ -70,7 +74,7 @@ grep -rnE "debug\s*=\s*True|DEBUG['\"]?\]?\s*=\s*True" --include=*.py .
 **Sinais:**
 - Uma classe/arquivo que acumula **3+** destas responsabilidades: conexão/schema do banco, seed, registro de rotas, validação de request, regra de negócio, serialização, integração externa.
 - Arquivo com funções de vários domínios (produtos + usuários + pedidos + relatórios) sem separação.
-- Classes chamadas `Manager`, `AppManager`, `Utils`, `Helper` com centenas de linhas.
+- Classes/arquivos chamados `*Manager`, `Utils`, `Helper`, `Main` com centenas de linhas.
 
 **Como medir:** liste as responsabilidades encontradas no arquivo e os domínios atendidos; cite o intervalo de linhas (`arquivo:1-N`).
 
@@ -84,7 +88,7 @@ grep -rnE "debug\s*=\s*True|DEBUG['\"]?\]?\s*=\s*True" --include=*.py .
 - Funções caseiras: base64, loops de concatenação, "badCrypto".
 
 ```bash
-grep -rnE "md5|sha1\(|createHash\(|base64|b64encode" --include=*.py --include=*.js .
+grep -rnE "md5|sha1\(|createHash\(|base64|b64encode" $EXCL --include='*.py' --include='*.js' --include='*.ts' .
 ```
 
 **Recomendação:** algoritmo de derivação lento com salt (scrypt, bcrypt, argon2, pbkdf2).
@@ -104,7 +108,7 @@ grep -rnE "md5|sha1\(|createHash\(|base64|b64encode" --include=*.py --include=*.
 - Rotas `/admin/*`, `reset`, `delete` em massa, relatórios financeiros, exclusão de usuários sem verificação de identidade/perfil.
 - Rota que altera credencial ou identidade de uma conta (senha, e-mail, `role`, `active`) recebendo o id do alvo na URL/corpo, sem conferir que quem chama é o dono da conta ou admin. Basta um request anônimo para trocar a senha do admin e entrar como ele (account takeover).
 
-**Recomendação:** remover execução arbitrária. **Proteger cada rota citada no finding**, com o nível de acesso da matriz do P-06 (admin / dono ou admin / autenticado). A proteção vale para a rota inteira, não para um campo: `PUT /users/<id>` exige dono ou admin mesmo quando o corpo só traz `name`. Campos de privilégio (`role`, `active`) exigem admin.
+**Recomendação:** remover execução arbitrária. **Proteger cada rota citada no finding**, com o nível da [Matriz de acesso](#matriz-de-acesso-ap-06-e-ap-10).
 
 ## AP-07 — Regra de negócio no lugar errado · HIGH
 
@@ -113,7 +117,7 @@ grep -rnE "md5|sha1\(|createHash\(|base64|b64encode" --include=*.py --include=*.
 - Cálculos de domínio (descontos, totais, status, atraso, taxas) dentro de rota ou de função de acesso a dados.
 - Efeitos colaterais (notificação, e-mail, pagamento) disparados direto da rota.
 - Camada `services/` existe mas não é usada pelas rotas.
-- Efeito anunciado e não executado (comentário, log ou mensagem como "Devolver estoque", "estornar", `TODO`), ou operação inversa ausente: cancelamento/estorno que não desfaz o que a criação fez (estoque, saldo, vagas). Nomeie esse efeito como **ação própria** na *Recommendation* e como consequência própria no *Impact* (Playbook P-09b), para que a Fase 3 não o trate como simples mudança de camada.
+- Efeito anunciado e não executado (comentário, log ou mensagem como "devolver ...", "estornar", `TODO`), ou operação inversa ausente: cancelamento/estorno que não desfaz o que a criação fez (quantidade reservada, saldo, vagas). Nomeie esse efeito como **ação própria** na *Recommendation* e como consequência própria no *Impact* (Playbook P-09b), para que a Fase 3 não o trate como simples mudança de camada.
 
 ## AP-08 — Estado global mutável / sem injeção de dependência · HIGH
 
@@ -132,13 +136,33 @@ grep -rnE "md5|sha1\(|createHash\(|base64|b64encode" --include=*.py --include=*.
 ## AP-10 — Autenticação falsa ou ausente · HIGH
 
 **Sinais:**
-- Token fabricado (`'fake-jwt-token-' + id`), sem assinatura nem verificação.
+- Token previsível ou fabricado (prefixo fixo + id, id em base64, timestamp), sem assinatura nem verificação.
 - Login retorna dados do usuário mas nenhuma rota verifica credencial depois.
-- Rotas que leem ou alteram dados de outros usuários sem credencial: listar todos os usuários/pedidos, ver pedidos de um usuário pelo id, mudar status de pedido, criar/editar/remover itens de catálogo, alterar senha/e-mail.
+- Rotas que leem ou alteram dados de outros usuários sem credencial: listagens globais, dados de um usuário pelo id, mudança de status, CRUD de catálogo.
 
-**Recomendação:** o login emite token assinado (HMAC com segredo de config / JWT) e um middleware o valida. **Toda rota citada no finding recebe proteção**, com o nível de acesso da matriz do P-06. Não existe recomendação parcial como "no mínimo as rotas administrativas" ou "as demais ficam como decisão de negócio". Proteger uma rota já é exceção de contrato prevista na regra 3 do SKILL.md. Só fica pública a rota que é anônima por natureza (login, cadastro de conta, health, leitura de catálogo público), e o relatório diz por quê.
+**Fronteira com AP-06:** se a rota sem credencial permite **tomar uma conta** (trocar senha/e-mail/`role` de outro) ou **devolve dado sensível** (senha, hash, segredo, dados de pagamento), registre-a no AP-06 (CRITICAL). O AP-10 (HIGH) cobre a autenticação inexistente/falsa e as demais rotas sem identidade. Uma rota entra em um só dos dois findings.
 
-**Como registrar (AP-06 e AP-10):** na *Recommendation*, liste cada rota com o seu nível, ex.: `GET /usuarios` → admin; `PUT /usuarios/<id>` → dono ou admin; `POST /pedidos` → autenticado (dono do `usuario_id`); `POST /login` → público. A Fase 3 transforma cada rota em uma ação verificável.
+**Recomendação:** o login emite token assinado (HMAC com segredo de config / JWT) e um middleware o valida. **Toda rota citada no finding recebe proteção**, com o nível da [Matriz de acesso](#matriz-de-acesso-ap-06-e-ap-10). Não existe recomendação parcial como "no mínimo as rotas administrativas".
+
+## Matriz de acesso (AP-06 e AP-10)
+
+Usada na Fase 2 para escrever a *Recommendation* e na Fase 3 como checklist (uma ação por rota; implementação no Playbook P-06). Dê a **cada rota citada no finding** um nível:
+
+| Nível | Quando usar | Exemplos genéricos |
+|---|---|---|
+| público | Anônima por natureza | `POST /login`, cadastro de conta, `GET /health`, leitura de catálogo público |
+| autenticado | Ação do próprio usuário. Se o corpo traz o id do dono (`<dono>_id`), ele precisa ser o do token (ou o chamador é admin) | `POST /<recursos-do-usuario>` |
+| dono ou admin | Rota com `<id>` de uma conta ou de dados de uma conta | `GET/PUT/DELETE /<contas>/<id>` (inclui **troca de senha e e-mail**), `GET /<recursos>/<conta>/<id>` |
+| admin | Dados de todos, catálogo, status, papéis, relatórios, reset | listagens globais, mudança de status, CRUD de catálogo, `/relatorios/*`, `/admin/*` |
+
+Regras:
+1. A proteção vale para a **rota inteira**, não para um campo: `PUT /<contas>/<id>` exige dono ou admin mesmo quando o corpo só traz `name`.
+2. Dentro de uma rota "dono ou admin", campos de privilégio (`role`, `active`) continuam exigindo admin.
+3. Rota citada no finding fica protegida. "Proteger só `/admin/*` e deixar o resto como decisão de negócio" não resolve o finding. Proteger rota é exceção de contrato prevista (regra 3 do SKILL.md).
+4. Só fica pública a rota anônima por natureza, e o relatório diz por quê.
+
+**Como registrar:** na *Recommendation*, liste cada rota com o seu nível, ex.: `GET /<contas>` → admin; `PUT /<contas>/<id>` → dono ou admin; `POST /<pedidos>` → autenticado (dono do `<conta>_id`); `POST /login` → público.
+
 
 ## AP-11 — Query N+1 · MEDIUM
 
@@ -158,6 +182,7 @@ grep -rnE "^\s+(for |.*\.forEach\(|.*\.map\()" -A6 <arquivo> | grep -E "execute|
 - Erros respondidos como texto solto e formatos diferentes entre rotas.
 - Callbacks que ignoram `err`.
 - Ausência de `@app.errorhandler` / middleware `(err, req, res, next)`.
+- Middlewares mal usados: error handler registrado **antes** das rotas (Express) e por isso nunca acionado; middleware que responde sem chamar `next()` ou chama `next()` depois de responder; autenticação/CORS/parsing repetidos em cada handler em vez de registrados uma vez; middleware global fazendo trabalho de uma rota só.
 
 ## AP-13 — Validação de entrada ausente ou duplicada · MEDIUM
 
@@ -168,7 +193,7 @@ grep -rnE "^\s+(for |.*\.forEach\(|.*\.map\()" -A6 <arquivo> | grep -E "execute|
 
 ## AP-14 — Uso de API deprecated / obsoleta · MEDIUM
 
-Verifique sempre. Tabela de referência (antigo → moderno):
+Verifique sempre. Só entra aqui API marcada como deprecated/removida pela linguagem, framework ou biblioteca (com o equivalente moderno). Estilo antigo que continua suportado (`var`, `const self = this`, `type(x) == list`) é AP-18; `debug=True` fixo é AP-02. Tabela de referência (antigo → moderno):
 
 | Stack | Deprecated / obsoleto | Equivalente moderno |
 |---|---|---|
@@ -176,17 +201,14 @@ Verifique sempre. Tabela de referência (antigo → moderno):
 | SQLAlchemy 2.x | `Model.query.get(id)` / `session.query(M).get(id)` | `db.session.get(Model, id)` |
 | SQLAlchemy 2.x | `Model.query.filter_by(...)` (estilo legado 1.x) | `db.session.execute(db.select(Model).filter_by(...)).scalars()` (aceitável manter `query` se o projeto todo usa; registrar como LOW/MEDIUM) |
 | Flask ≥2.3 | `@app.before_first_request`, `flask.json.JSONEncoder` customizado | código no `create_app`, `app.json` provider |
-| Flask | `app.run(debug=True)` fixo | `FLASK_DEBUG` via ambiente |
-| Python | `type(x) == list` | `isinstance(x, list)` |
 | Node | `new Buffer(...)` | `Buffer.from(...)` |
 | Node | APIs de callback (`sqlite3`, `fs`) em código novo | Promises / `async`-`await` (`util.promisify`, `fs/promises`) |
-| Node | `var`, `const self = this` | `const`/`let`, arrow functions |
 | Node | `body-parser` separado (Express ≥4.16) | `express.json()` |
 | Express 5 | `req.param()`, `res.send(status)` | `req.params`/`req.query`, `res.sendStatus()` |
 
 ```bash
-grep -rnE "utcnow\(|\.query\.get\(|before_first_request|type\([a-z_]+\) ?==" --include=*.py .
-grep -rnE "new Buffer\(|\bvar |self = this|require\('body-parser'\)" --include=*.js .
+grep -rnE "utcnow\(|utcfromtimestamp\(|\.query\.get(_or_404)?\(|before_first_request|JSONEncoder" $EXCL --include='*.py' .
+grep -rnE "new Buffer\(|require\('body-parser'\)|req\.param\(" $EXCL --include='*.js' --include='*.ts' .
 ```
 
 Se nada for encontrado, escreva no relatório: "Nenhuma API deprecated detectada".
@@ -207,11 +229,11 @@ Se nada for encontrado, escreva no relatório: "Nenhuma API deprecated detectada
 
 ## AP-18 — Nomes ruins, imports mortos, estilo obsoleto · LOW
 
-**Sinais:** variáveis de 1-3 letras sem significado (`u`, `e`, `p`, `cc`), campos de API abreviados, imports não usados (`import os, sys, json` sem uso), `if x: return True else: return False`.
+**Sinais:** variáveis de 1-3 letras sem significado (`u`, `e`, `p`, `cc`), campos de API abreviados, imports não usados (`import os, sys, json` sem uso), `if x: return True else: return False`. Estilo obsoleto ainda suportado: `var`, `const self = this`, `type(x) == list` (→ `const`/`let`, arrow functions, `isinstance`).
 
 ```bash
 # Python: imports não usados (aproximação)
-for m in os sys json time math hashlib re; do grep -ln "^import.*\b$m\b\|^from $m " -r --include=*.py . ; done
+for m in os sys json time math hashlib re; do grep -ln "^import.*\b$m\b\|^from $m " -r $EXCL --include='*.py' . ; done
 ```
 
 ---
@@ -219,6 +241,6 @@ for m in os sys json time math hashlib re; do grep -ln "^import.*\b$m\b\|^from $
 ## Regras de classificação
 
 - Se um item se encaixa em duas severidades, use a **maior** e explique.
-- Segurança que expõe dados ou permite execução/alteração arbitrária é sempre **CRITICAL**.
+- Segurança que expõe dados sensíveis, permite tomada de conta ou execução/alteração arbitrária é sempre **CRITICAL** (AP-01 a AP-06). A ausência/falsificação de autenticação sem esses efeitos é **HIGH** (AP-10) — veja a fronteira AP-06/AP-10.
 - Um mesmo trecho pode gerar findings distintos se as causas forem distintas (ex.: SQL concatenado = AP-01; o mesmo arquivo misturar domínios = AP-03).
 - Mínimo esperado em projetos legados: ≥5 findings com ≥1 CRITICAL ou HIGH. Se encontrar menos, revise o catálogo inteiro de novo antes de concluir.

@@ -40,19 +40,22 @@ HTTP request → View/Route → Controller → Model (dados) → Controller → 
     ├── __init__.py
     ├── app.py                  # create_app(): composition root
     ├── config/
-    │   └── settings.py         # Settings via os.environ, constantes de domínio
+    │   ├── settings.py         # Settings via os.environ
+    │   └── constants.py        # constantes de domínio (status, limites) — P-13
     ├── database.py             # conexão/sessão por request, schema, seed
     ├── models/
     │   └── <entidade>_model.py
     ├── controllers/
-    │   └── <entidade>_controller.py
+    │   ├── <entidade>_controller.py
+    │   └── validators.py       # validação de entrada compartilhada — P-15
     ├── views/                  # (ou routes/) Blueprints
     │   └── <entidade>_routes.py
     ├── services/               # opcional
     │   └── <servico>_service.py
+    ├── utils/                  # opcional: só helpers técnicos sem regra de negócio (ex.: time.py — P-12)
     └── middlewares/
         ├── error_handler.py
-        └── auth.py             # se houver rotas protegidas (matriz de acesso do P-06)
+        └── auth.py             # se houver rotas protegidas (matriz de acesso do catálogo; P-06)
 ```
 
 - Mantenha `python app.py` funcionando (shim na raiz). Se o projeto já usa pacotes na raiz (`models/`, `routes/`), é aceitável manter na raiz em vez de `src/`, desde que as camadas e o composition root existam.
@@ -69,7 +72,8 @@ HTTP request → View/Route → Controller → Model (dados) → Controller → 
     ├── server.js               # lê config e chama app.listen
     ├── app.js                  # createApp(deps): composition root (express.json, rotas, error handler)
     ├── config/
-    │   └── index.js            # process.env + defaults seguros
+    │   ├── index.js            # process.env + defaults seguros
+    │   └── constants.js        # constantes de domínio — P-13
     ├── database/
     │   ├── connection.js       # abre o banco, helpers promisificados (run/get/all)
     │   └── schema.js           # CREATE TABLE + seed
@@ -81,6 +85,7 @@ HTTP request → View/Route → Controller → Model (dados) → Controller → 
     │   └── <entidade>Routes.js
     ├── services/
     │   └── <servico>Service.js
+    ├── utils/                  # opcional: helpers técnicos (ex.: logger.js — P-14)
     └── middlewares/
         ├── errorHandler.js
         └── auth.js
@@ -97,7 +102,7 @@ Quando já existem `models/`, `routes/`, `services/`, `utils/`:
 3. **Afine** as rotas para só fazer binding HTTP.
 4. **Use** a camada `services/` existente (corrija config/segredos dela) em vez de criar outra.
 5. **Crie** `config/` e o error handler central se faltarem.
-6. **Converta** `utils/` genérico em módulos com responsabilidade clara (validators, constants) e remova funções mortas.
+6. **Converta** `utils/` genérico: validação vai para o módulo de validadores dos controllers, constantes para o módulo de constantes da config, regra de negócio para controllers. Em `utils/` só ficam helpers técnicos sem regra de negócio (datas, logger). Remova funções mortas.
 
 ## Checklist de conformidade (verifique ao final)
 
