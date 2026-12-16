@@ -1,26 +1,22 @@
-const config = require('./config');
-const { createApp } = require('./app');
-const { openDatabase } = require('./database/connection');
-const { initSchema, seed } = require('./database/schema');
-const passwordService = require('./services/passwordService');
-const { createPaymentService } = require('./services/paymentService');
-const { createLogger } = require('./utils/logger');
+const express = require('express');
+const { createAuth } = require('./middlewares/auth');
+const { createErrorHandler } = require('./middlewares/errorHandler');
+const checkoutRoutes = require('./routes/checkoutRoutes');
+const adminRoutes = require('./routes/adminRoutes');
+const userRoutes = require('./routes/userRoutes');
 
-async function start() {
-    const logger = createLogger(config.logLevel);
-    const db = openDatabase(config.dbPath);
-    await initSchema(db);
-    await seed(db, passwordService);
+// Composition root: recebe as dependências prontas (banco, config, serviços).
+function createApp(deps) {
+  const app = express();
+  app.use(express.json());
 
-    if (!config.adminToken) logger.warn('ADMIN_TOKEN não definido; rotas administrativas ficarão fechadas (401).');
+  const auth = createAuth(deps);
+  app.use(checkoutRoutes(deps));
+  app.use(adminRoutes(deps, auth));
+  app.use(userRoutes(deps, auth));
 
-    const paymentService = createPaymentService({ gatewayKey: config.paymentGatewayKey, logger });
-    const app = createApp({ db, config, logger, paymentService, passwordService });
-
-    app.listen(config.port, () => logger.info(`LMS API rodando na porta ${config.port}`));
+  app.use(createErrorHandler(deps));
+  return app;
 }
 
-start().catch((err) => {
-    console.error('Falha ao iniciar a aplicação', err);
-    process.exit(1);
-});
+module.exports = { createApp };

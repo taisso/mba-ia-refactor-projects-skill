@@ -1,25 +1,34 @@
-const express = require('express');
-const { createCheckoutRoutes } = require('./routes/checkoutRoutes');
-const { createAdminRoutes } = require('./routes/adminRoutes');
-const { createUserRoutes } = require('./routes/userRoutes');
-const { createRequireAdmin } = require('./middlewares/auth');
-const { createErrorHandler } = require('./middlewares/errorHandler');
+const { loadConfig } = require('./config');
+const { open } = require('./database/connection');
+const { initSchema, seed } = require('./database/schema');
+const passwordService = require('./services/passwordService');
+const { createPaymentService } = require('./services/paymentService');
+const { createLogger } = require('./utils/logger');
+const { createApp } = require('./server');
 
-// Composition root: recebe as dependências prontas e monta a aplicação.
-function createApp({ db, config, logger, paymentService, passwordService }) {
-    const deps = { db, logger, paymentService, passwordService };
-    const requireAdmin = createRequireAdmin(config);
-
-    const app = express();
-    app.use(express.json());
-    app.use(createCheckoutRoutes(deps));
-    app.use(createAdminRoutes(deps, requireAdmin));
-    app.use(createUserRoutes(deps, requireAdmin));
-    app.use(createErrorHandler(deps));
-    return app;
+async function buildDeps({ config, logger }) {
+  const db = open(config.dbPath);
+  await initSchema(db);
+  await seed(db, { passwordService, seedUserPassword: config.seedUserPassword });
+  const paymentService = createPaymentService({ gatewayKey: config.paymentGatewayKey, logger });
+  return { db, config, logger, passwordService, paymentService };
 }
 
-module.exports = { createApp };
+async function main() {
+  const { config, warnings } = loadConfig();
+  const logger = createLogger();
+  warnings.forEach((w) => logger.warn(w));
+  const deps = await buildDeps({ config, logger });
+  createApp(deps).listen(config.port, () => {
+    logger.info(`LMS API rodando na porta ${config.port}`);
+  });
+}
 
-// Compatibilidade: `node src/app.js` continua subindo o servidor.
-if (require.main === module) require('./server');
+if (require.main === module) {
+  main().catch((err) => {
+    console.error('Falha ao iniciar a aplicação:', err);
+    process.exit(1);
+  });
+}
+
+module.exports = { buildDeps };

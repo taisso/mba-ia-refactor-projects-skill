@@ -1,7 +1,8 @@
 @baseUrl = http://localhost:3000
+# Mesmo valor de ADMIN_TOKEN no ambiente do servidor
 @adminToken = troque-pelo-ADMIN_TOKEN
 
-### Checkout - sucesso
+### Checkout - sucesso (e-mail novo cria a conta; pwd obrigatório)
 POST {{baseUrl}}/api/checkout
 Content-Type: application/json
 
@@ -25,10 +26,22 @@ Content-Type: application/json
   "card": "5111222233334444"
 }
 
-### Relatório financeiro administrativo
-GET {{baseUrl}}/api/admin/financial-report
-X-Admin-Token: {{adminToken}}
+### Checkout - conta existente com senha errada (401)
+POST {{baseUrl}}/api/checkout
+Content-Type: application/json
 
-### Deletar usuário
+{
+  "usr": "Guilherme",
+  "eml": "gui@fullcycle.com.br",
+  "pwd": "errada",
+  "c_id": 1,
+  "card": "4111222233334444"
+}
+
+### Relatório financeiro administrativo (admin)
+GET {{baseUrl}}/api/admin/financial-report
+Authorization: Bearer {{adminToken}}
+
+### Deletar usuário com matrículas e pagamentos (admin)
 DELETE {{baseUrl}}/api/users/1
-X-Admin-Token: {{adminToken}}
+Authorization: Bearer {{adminToken}}

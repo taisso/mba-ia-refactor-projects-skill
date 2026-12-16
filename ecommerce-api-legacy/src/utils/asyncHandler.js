@@ -1,2 +1,2 @@
-// Encaminha rejeições de handlers async ao error handler central (Express 4).
-module.exports = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
+// Encaminha rejeições de handlers async para o error handler central.
+module.exports = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
