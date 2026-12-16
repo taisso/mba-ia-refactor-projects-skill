@@ -1,4 +1,4 @@
-"""Persistência de pedidos e itens (sem N+1)."""
+"""Persistência de pedidos e itens. Sem regra de negócio: o fluxo fica no pedido_controller."""
 
 _SELECT_PEDIDOS_COM_ITENS = """
     SELECT p.id, p.usuario_id, p.status, p.total, p.criado_em,
@@ -10,64 +10,73 @@ _SELECT_PEDIDOS_COM_ITENS = """
 """
 
 
-def listar(db, usuario_id: int | None = None) -> list[dict]:
-    sql, params = _SELECT_PEDIDOS_COM_ITENS, ()
-    if usuario_id is not None:
-        sql += " WHERE p.usuario_id = ?"
-        params = (usuario_id,)
-    sql += " ORDER BY p.id, i.id"
-
-    pedidos: dict[int, dict] = {}
-    for row in db.execute(sql, params).fetchall():
-        pedido = pedidos.get(row["id"])
+def _agrupar(rows):
+    pedidos = {}
+    for r in rows:
+        pedido = pedidos.get(r["id"])
         if pedido is None:
-            pedido = pedidos[row["id"]] = {
-                "id": row["id"],
-                "usuario_id": row["usuario_id"],
-                "status": row["status"],
-                "total": row["total"],
-                "criado_em": row["criado_em"],
+            pedido = pedidos[r["id"]] = {
+                "id": r["id"],
+                "usuario_id": r["usuario_id"],
+                "status": r["status"],
+                "total": r["total"],
+                "criado_em": r["criado_em"],
                 "itens": [],
             }
-        if row["item_id"] is not None:
+        if r["item_id"] is not None:
             pedido["itens"].append({
-                "produto_id": row["produto_id"],
-                "produto_nome": row["produto_nome"] if row["produto_nome"] is not None else "Desconhecido",
-                "quantidade": row["quantidade"],
-                "preco_unitario": row["preco_unitario"],
+                "produto_id": r["produto_id"],
+                "produto_nome": r["produto_nome"] if r["produto_nome"] is not None else "Desconhecido",
+                "quantidade": r["quantidade"],
+                "preco_unitario": r["preco_unitario"],
             })
     return list(pedidos.values())
 
 
-def existe(db, pedido_id: int) -> bool:
-    return db.execute("SELECT 1 FROM pedidos WHERE id = ?", (pedido_id,)).fetchone() is not None
+def listar(db):
+    return _agrupar(db.execute(_SELECT_PEDIDOS_COM_ITENS + " ORDER BY p.id, i.id").fetchall())
 
 
-def criar(db, usuario_id: int, status: str, total: float) -> int:
+def listar_por_usuario(db, usuario_id):
+    sql = _SELECT_PEDIDOS_COM_ITENS + " WHERE p.usuario_id = ? ORDER BY p.id, i.id"
+    return _agrupar(db.execute(sql, (usuario_id,)).fetchall())
+
+
+def inserir(db, usuario_id, total, status):
     cur = db.execute(
-        "INSERT INTO pedidos (usuario_id, status, total) VALUES (?, ?, ?)", (usuario_id, status, total)
+        "INSERT INTO pedidos (usuario_id, status, total) VALUES (?, ?, ?)",
+        (usuario_id, status, total),
     )
     return cur.lastrowid
 
 
-def adicionar_item(db, pedido_id: int, produto_id: int, quantidade: int, preco_unitario: float) -> None:
+def inserir_item(db, pedido_id, produto_id, quantidade, preco_unitario):
     db.execute(
         "INSERT INTO itens_pedido (pedido_id, produto_id, quantidade, preco_unitario) VALUES (?, ?, ?, ?)",
         (pedido_id, produto_id, quantidade, preco_unitario),
     )
 
 
-def atualizar_status(db, pedido_id: int, status: str) -> None:
-    db.execute("UPDATE pedidos SET status = ? WHERE id = ?", (status, pedido_id))
+def buscar_status(db, pedido_id):
+    row = db.execute("SELECT status FROM pedidos WHERE id = ?", (pedido_id,)).fetchone()
+    return row["status"] if row else None
 
 
-def estatisticas(db) -> dict:
-    total_pedidos, faturamento = db.execute(
-        "SELECT COUNT(*), COALESCE(SUM(total), 0) FROM pedidos"
-    ).fetchone()
+def itens(db, pedido_id):
+    return db.execute(
+        "SELECT produto_id, quantidade FROM itens_pedido WHERE pedido_id = ? ORDER BY id", (pedido_id,)
+    ).fetchall()
+
+
+def atualizar_status(db, pedido_id, status):
+    return db.execute("UPDATE pedidos SET status = ? WHERE id = ?", (status, pedido_id)).rowcount
+
+
+def estatisticas(db):
+    total, faturamento = db.execute("SELECT COUNT(*), COALESCE(SUM(total), 0) FROM pedidos").fetchone()
     por_status = dict(db.execute("SELECT status, COUNT(*) FROM pedidos GROUP BY status").fetchall())
-    return {"total_pedidos": total_pedidos, "faturamento": faturamento, "por_status": por_status}
+    return {"total_pedidos": total, "faturamento": faturamento, "por_status": por_status}
 
 
-def contar(db) -> int:
+def contar(db):
     return db.execute("SELECT COUNT(*) FROM pedidos").fetchone()[0]

@@ -1,16 +1,18 @@
-"""Hashing de senha com salt (Werkzeug, já incluído no Flask)."""
+"""Hash de senha com salt (scrypt do Werkzeug, já incluído no Flask)."""
 from werkzeug.security import check_password_hash, generate_password_hash
 
-_HASH_PREFIXES = ("scrypt:", "pbkdf2:")
+_PREFIXOS_HASH = ("scrypt:", "pbkdf2:")
 
 
-def hash_password(senha: str) -> str:
+def gerar_hash(senha):
     return generate_password_hash(senha)
 
 
-def verify_password(senha_hash: str, senha: str) -> bool:
-    return bool(senha_hash) and check_password_hash(senha_hash, senha)
+def verificar(senha_hash, senha):
+    if not senha_hash or not is_hash(senha_hash):
+        return False
+    return check_password_hash(senha_hash, senha)
 
 
-def is_hashed(valor: str | None) -> bool:
-    return bool(valor) and valor.startswith(_HASH_PREFIXES)
+def is_hash(valor):
+    return isinstance(valor, str) and valor.startswith(_PREFIXOS_HASH)

@@ -1,4 +1,4 @@
-"""Conexão SQLite por request, schema, seed e transações."""
+"""Conexão SQLite por request, transações explícitas, schema e seed."""
 import logging
 import secrets
 import sqlite3
@@ -6,48 +6,54 @@ from contextlib import contextmanager
 
 from flask import current_app, g
 
-from src.services.password_service import hash_password, is_hashed
+from src.services import password_service
 
 logger = logging.getLogger(__name__)
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS produtos (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    nome TEXT,
-    descricao TEXT,
-    preco REAL,
-    estoque INTEGER,
-    categoria TEXT,
-    ativo INTEGER DEFAULT 1,
-    criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-CREATE TABLE IF NOT EXISTS usuarios (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    nome TEXT,
-    email TEXT,
-    senha TEXT,
-    tipo TEXT DEFAULT 'cliente',
-    criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-CREATE TABLE IF NOT EXISTS pedidos (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    usuario_id INTEGER,
-    status TEXT DEFAULT 'pendente',
-    total REAL,
-    criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-CREATE TABLE IF NOT EXISTS itens_pedido (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    pedido_id INTEGER,
-    produto_id INTEGER,
-    quantidade INTEGER,
-    preco_unitario REAL
-);
-CREATE INDEX IF NOT EXISTS idx_itens_pedido_pedido ON itens_pedido (pedido_id);
-CREATE INDEX IF NOT EXISTS idx_pedidos_usuario ON pedidos (usuario_id);
-"""
+SCHEMA = (
+    """
+    CREATE TABLE IF NOT EXISTS produtos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nome TEXT,
+        descricao TEXT,
+        preco REAL,
+        estoque INTEGER,
+        categoria TEXT,
+        ativo INTEGER DEFAULT 1,
+        criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS usuarios (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nome TEXT,
+        email TEXT,
+        senha TEXT,
+        tipo TEXT DEFAULT 'cliente',
+        criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS pedidos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        usuario_id INTEGER,
+        status TEXT DEFAULT 'pendente',
+        total REAL,
+        criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS itens_pedido (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        pedido_id INTEGER,
+        produto_id INTEGER,
+        quantidade INTEGER,
+        preco_unitario REAL
+    )
+    """,
+)
 
-SEED_PRODUTOS = [
+PRODUTOS_SEED = [
     ("Notebook Gamer", "Notebook potente para jogos", 5999.99, 10, "informatica"),
     ("Mouse Wireless", "Mouse sem fio ergonômico", 89.90, 50, "informatica"),
     ("Teclado Mecânico", "Teclado mecânico RGB", 299.90, 30, "informatica"),
@@ -60,74 +66,92 @@ SEED_PRODUTOS = [
     ("Camiseta Dev", "Camiseta estampa código", 59.90, 100, "vestuario"),
 ]
 
-# Clientes de demonstração (dados de exemplo documentados no README); a senha do admin vem do ambiente.
-SEED_CLIENTES_DEMO = [
-    ("João Silva", "joao@email.com", "123456", "cliente"),
-    ("Maria Santos", "maria@email.com", "senha123", "cliente"),
+USUARIOS_SEED = [
+    ("Admin", "admin@loja.com", "admin"),
+    ("João Silva", "joao@email.com", "cliente"),
+    ("Maria Santos", "maria@email.com", "cliente"),
 ]
 
 
-def get_db() -> sqlite3.Connection:
+def connect(path):
+    # isolation_level=None: autocommit por instrução; operações multi-etapa usam transaction().
+    conn = sqlite3.connect(path, isolation_level=None)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def get_db():
+    """Conexão do request atual (uma por request, fechada no teardown)."""
     if "db" not in g:
-        conn = sqlite3.connect(current_app.config["DATABASE_PATH"])
-        conn.row_factory = sqlite3.Row
-        g.db = conn
+        g.db = connect(current_app.config["DATABASE_PATH"])
     return g.db
 
 
-def close_db(_exc=None) -> None:
-    conn = g.pop("db", None)
-    if conn is not None:
-        conn.close()
+def close_db(_exc=None):
+    db = g.pop("db", None)
+    if db is not None:
+        db.close()
 
 
 @contextmanager
-def transaction(db: sqlite3.Connection):
-    """Commit ao final do bloco; rollback em qualquer exceção."""
+def transaction(db):
+    """BEGIN IMMEDIATE ... COMMIT; ROLLBACK em qualquer exceção."""
+    db.execute("BEGIN IMMEDIATE")
     try:
         yield db
-        db.commit()
-    except Exception:
-        db.rollback()
+    except BaseException:
+        db.execute("ROLLBACK")
         raise
+    db.execute("COMMIT")
 
 
-def limpar_tabelas(db: sqlite3.Connection) -> None:
-    for tabela in ("itens_pedido", "pedidos", "produtos", "usuarios"):
-        db.execute(f"DELETE FROM {tabela}")  # nomes fixos, sem entrada externa
+def ping(db):
+    db.execute("SELECT 1")
 
 
-def _seed(db: sqlite3.Connection, admin_password: str) -> None:
-    if db.execute("SELECT COUNT(*) FROM produtos").fetchone()[0] > 0:
-        return
-    db.executemany(
-        "INSERT INTO produtos (nome, descricao, preco, estoque, categoria) VALUES (?, ?, ?, ?, ?)",
-        SEED_PRODUTOS,
-    )
-    if not admin_password:
-        admin_password = secrets.token_urlsafe(16)
-        logger.warning("SEED_ADMIN_PASSWORD não definida; senha aleatória gerada para admin@loja.com.")
-    usuarios = [("Admin", "admin@loja.com", admin_password, "admin"), *SEED_CLIENTES_DEMO]
-    db.executemany(
-        "INSERT INTO usuarios (nome, email, senha, tipo) VALUES (?, ?, ?, ?)",
-        [(nome, email, hash_password(senha), tipo) for nome, email, senha, tipo in usuarios],
-    )
+def limpar_tudo(db):
+    """Remove todos os dados (filhos antes dos pais). Usado pelo reset administrativo."""
+    with transaction(db):
+        db.execute("DELETE FROM itens_pedido")
+        db.execute("DELETE FROM pedidos")
+        db.execute("DELETE FROM produtos")
+        db.execute("DELETE FROM usuarios")
 
 
-def _migrar_senhas_em_texto(db: sqlite3.Connection) -> None:
-    """Bancos criados pela versão legada guardam senha em texto puro: converte para hash."""
-    rows = db.execute("SELECT id, senha FROM usuarios").fetchall()
-    pendentes = [(hash_password(r["senha"]), r["id"]) for r in rows if r["senha"] and not is_hashed(r["senha"])]
-    if pendentes:
-        db.executemany("UPDATE usuarios SET senha = ? WHERE id = ?", pendentes)
-        logger.warning("%d senha(s) em texto puro convertidas para hash.", len(pendentes))
-
-
-def init_app(app) -> None:
+def init_app(app):
     app.teardown_appcontext(close_db)
-    with app.app_context():
-        db = get_db()
-        db.executescript(SCHEMA)
-        with transaction(db):
-            _seed(db, app.config["SEED_ADMIN_PASSWORD"])
-            _migrar_senhas_em_texto(db)
+    conn = connect(app.config["DATABASE_PATH"])
+    try:
+        with transaction(conn):
+            for ddl in SCHEMA:
+                conn.execute(ddl)
+            _seed(conn, app.config["SEED_PASSWORDS"])
+            _migrar_senhas_legadas(conn)
+    finally:
+        conn.close()
+
+
+def _seed(conn, seed_passwords):
+    if conn.execute("SELECT COUNT(*) FROM produtos").fetchone()[0] > 0:
+        return
+    conn.executemany(
+        "INSERT INTO produtos (nome, descricao, preco, estoque, categoria) VALUES (?, ?, ?, ?, ?)",
+        PRODUTOS_SEED,
+    )
+    usuarios = []
+    for nome, email, tipo in USUARIOS_SEED:
+        senha = seed_passwords.get(email)
+        if not senha:
+            senha = secrets.token_urlsafe(16)
+            logger.warning("Senha de seed para %s não configurada; gerada senha aleatória (defina no .env).", email)
+        usuarios.append((nome, email, password_service.gerar_hash(senha), tipo))
+    conn.executemany("INSERT INTO usuarios (nome, email, senha, tipo) VALUES (?, ?, ?, ?)", usuarios)
+
+
+def _migrar_senhas_legadas(conn):
+    """Converte senhas gravadas em texto puro por versões antigas da API."""
+    rows = conn.execute("SELECT id, senha FROM usuarios").fetchall()
+    legadas = [(password_service.gerar_hash(r["senha"] or ""), r["id"]) for r in rows if not password_service.is_hash(r["senha"])]
+    if legadas:
+        conn.executemany("UPDATE usuarios SET senha = ? WHERE id = ?", legadas)
+        logger.info("%d senha(s) legada(s) convertida(s) para hash.", len(legadas))

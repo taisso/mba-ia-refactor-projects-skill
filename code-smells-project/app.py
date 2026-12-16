@@ -1,4 +1,4 @@
-"""Entry point: `python app.py` (ou `flask --app app run`)."""
+"""Entry point: `python app.py`. Toda a montagem da aplicação está em src/app.py."""
 import logging
 
 from src.app import create_app

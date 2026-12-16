@@ -1,54 +1,41 @@
 """Casos de uso de usuários e autenticação."""
 import logging
 
-from src.config.constants import TIPO_USUARIO_PADRAO
-from src.controllers.validators import exigir_objeto
-from src.database import transaction
-from src.errors import NotFoundError, UnauthorizedError, ValidationError
+from src.config.constants import TIPO_CLIENTE
+from src.controllers.validators import validar_login, validar_usuario
+from src.errors import ConflictError, NotFoundError, UnauthorizedError
 from src.models import usuario_model
-from src.services.password_service import hash_password, verify_password
+from src.services import password_service
 
 logger = logging.getLogger(__name__)
 
 
-def listar(db) -> list[dict]:
+def listar(db):
     return usuario_model.listar(db)
 
 
-def obter(db, usuario_id: int) -> dict:
+def obter(db, usuario_id):
     usuario = usuario_model.buscar_por_id(db, usuario_id)
     if not usuario:
         raise NotFoundError("Usuário não encontrado")
     return usuario
 
 
-def criar(db, dados) -> int:
-    dados = exigir_objeto(dados)
-    nome = dados.get("nome", "")
-    email = dados.get("email", "")
-    senha = dados.get("senha", "")
-    if not nome or not email or not senha:
-        raise ValidationError("Nome, email e senha são obrigatórios")
-    if not all(isinstance(v, str) for v in (nome, email, senha)):
-        raise ValidationError("Nome, email e senha devem ser texto")
-
-    with transaction(db):
-        usuario_id = usuario_model.criar(db, nome, email, hash_password(senha), TIPO_USUARIO_PADRAO)
-    logger.info("Usuário criado com ID %s", usuario_id)
+def criar(db, dados):
+    usuario = validar_usuario(dados)
+    if usuario_model.buscar_por_email(db, usuario["email"]):
+        raise ConflictError("Email já cadastrado")
+    senha_hash = password_service.gerar_hash(usuario["senha"])
+    usuario_id = usuario_model.criar(db, usuario["nome"], usuario["email"], senha_hash, TIPO_CLIENTE)
+    logger.info("Usuário criado: id %s", usuario_id)
     return usuario_id
 
 
-def login(db, dados) -> dict:
-    dados = dados if isinstance(dados, dict) else {}
-    email = dados.get("email", "")
-    senha = dados.get("senha", "")
-    if not email or not senha or not isinstance(email, str) or not isinstance(senha, str):
-        raise ValidationError("Email e senha são obrigatórios")
-
-    for row in usuario_model.buscar_credenciais_por_email(db, email):
-        if verify_password(row["senha"], senha):
-            logger.info("Login bem-sucedido do usuário %s", row["id"])
-            return {"id": row["id"], "nome": row["nome"], "email": row["email"], "tipo": row["tipo"]}
-
-    logger.info("Tentativa de login falhou")
-    raise UnauthorizedError("Email ou senha inválidos")
+def login(db, token_service, dados):
+    email, senha = validar_login(dados)
+    row = usuario_model.buscar_por_email(db, email)
+    if not row or not password_service.verificar(row["senha"], senha):
+        logger.info("Login recusado")
+        raise UnauthorizedError("Email ou senha inválidos")
+    logger.info("Login bem-sucedido: usuário %s", row["id"])
+    return usuario_model.to_login_dict(row), token_service.emitir(row["id"], row["tipo"])

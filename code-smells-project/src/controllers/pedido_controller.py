@@ -1,51 +1,77 @@
-"""Casos de uso de pedidos: estoque, total e transação ficam aqui."""
-from src.config.constants import PEDIDO_STATUS, STATUS_PENDENTE
-from src.controllers.validators import validar_pedido
+"""Casos de uso de pedidos: checkout transacional e transições de status com estoque."""
+import logging
+
+from src.config.constants import STATUS_CANCELADO, STATUS_PENDENTE, TIPO_ADMIN
+from src.controllers.validators import validar_pedido, validar_status
 from src.database import transaction
-from src.errors import NotFoundError, ValidationError
-from src.models import pedido_model, produto_model
+from src.errors import ForbiddenError, NotFoundError, ValidationError
+from src.models import pedido_model, produto_model, usuario_model
+
+logger = logging.getLogger(__name__)
 
 
-def criar(db, notifier, dados) -> dict:
-    usuario_id, itens = validar_pedido(dados)
-    produtos = produto_model.buscar_por_ids(db, [item["produto_id"] for item in itens])
+def _produto_vendavel(db, produto_id):
+    produto = produto_model.buscar_por_id(db, produto_id)
+    if produto is None:
+        raise ValidationError("Produto " + str(produto_id) + " não encontrado")
+    return produto
 
-    total = 0
+
+def _baixar_estoque(db, itens):
     for item in itens:
-        produto = produtos.get(item["produto_id"])
-        if produto is None:
-            raise ValidationError("Produto " + str(item["produto_id"]) + " não encontrado")
-        if produto["estoque"] < item["quantidade"]:
-            raise ValidationError("Estoque insuficiente para " + produto["nome"])
-        total = total + (produto["preco"] * item["quantidade"])
+        if not produto_model.baixar_estoque(db, item["produto_id"], item["quantidade"]):
+            nome = _produto_vendavel(db, item["produto_id"])["nome"]
+            raise ValidationError("Estoque insuficiente para " + nome)
+
+
+def criar(db, notifier, identidade, dados):
+    usuario_id, itens = validar_pedido(dados)
+    if identidade["tipo"] != TIPO_ADMIN and identidade["id"] != usuario_id:
+        raise ForbiddenError("Acesso negado")
 
     with transaction(db):
-        pedido_id = pedido_model.criar(db, usuario_id, STATUS_PENDENTE, total)
+        if not usuario_model.existe(db, usuario_id):
+            raise NotFoundError("Usuário não encontrado")
+        total = 0
+        precos = {}
         for item in itens:
-            produto = produtos[item["produto_id"]]
-            pedido_model.adicionar_item(db, pedido_id, item["produto_id"], item["quantidade"], produto["preco"])
-            if not produto_model.baixar_estoque(db, item["produto_id"], item["quantidade"]):
+            produto = _produto_vendavel(db, item["produto_id"])
+            if produto["estoque"] < item["quantidade"]:
                 raise ValidationError("Estoque insuficiente para " + produto["nome"])
+            precos[item["produto_id"]] = produto["preco"]
+            total = total + (produto["preco"] * item["quantidade"])
+
+        pedido_id = pedido_model.inserir(db, usuario_id, total, STATUS_PENDENTE)
+        for item in itens:
+            pedido_model.inserir_item(db, pedido_id, item["produto_id"], item["quantidade"], precos[item["produto_id"]])
+        # Baixa condicional: se outro pedido consumiu o estoque, tudo é desfeito (ROLLBACK).
+        _baixar_estoque(db, itens)
 
     notifier.pedido_criado(pedido_id, usuario_id)
     return {"pedido_id": pedido_id, "total": total}
 
 
-def listar_todos(db) -> list[dict]:
+def listar(db):
     return pedido_model.listar(db)
 
 
-def listar_por_usuario(db, usuario_id: int) -> list[dict]:
-    return pedido_model.listar(db, usuario_id=usuario_id)
+def listar_por_usuario(db, usuario_id):
+    return pedido_model.listar_por_usuario(db, usuario_id)
 
 
-def atualizar_status(db, notifier, pedido_id: int, dados) -> None:
-    novo_status = dados.get("status", "") if isinstance(dados, dict) else ""
-    if novo_status not in PEDIDO_STATUS:
-        raise ValidationError("Status inválido")
-    if not pedido_model.existe(db, pedido_id):
-        raise NotFoundError("Pedido não encontrado")
-
+def atualizar_status(db, notifier, pedido_id, dados):
+    novo_status = validar_status(dados)
     with transaction(db):
+        atual = pedido_model.buscar_status(db, pedido_id)
+        if atual is None:
+            raise NotFoundError("Pedido não encontrado")
+        entrando_cancelado = novo_status == STATUS_CANCELADO and atual != STATUS_CANCELADO
+        saindo_cancelado = atual == STATUS_CANCELADO and novo_status != STATUS_CANCELADO
+        itens = pedido_model.itens(db, pedido_id)
+        if entrando_cancelado:
+            for item in itens:
+                produto_model.devolver_estoque(db, item["produto_id"], item["quantidade"])
+        elif saindo_cancelado:
+            _baixar_estoque(db, itens)
         pedido_model.atualizar_status(db, pedido_id, novo_status)
     notifier.status_alterado(pedido_id, novo_status)
