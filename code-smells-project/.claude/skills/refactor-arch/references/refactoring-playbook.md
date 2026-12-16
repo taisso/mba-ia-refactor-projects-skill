@@ -14,10 +14,10 @@ Princípios:
 | P-03 | Decompor God Class em camadas MVC | AP-03 |
 | P-04 | Hash de senha seguro | AP-04 |
 | P-05 | Serialização segura e logs sem dados sensíveis | AP-05 |
-| P-06 | Remover/proteger endpoints perigosos; autenticação real | AP-06, AP-10 |
+| P-06 | Remover/proteger endpoints perigosos; autenticação real; matriz de acesso por rota | AP-06, AP-10 |
 | P-07 | Eliminar N+1 | AP-11 |
 | P-08 | Error handler centralizado | AP-12 |
-| P-09 | Extrair regra de negócio para controllers/services | AP-07 |
+| P-09 | Extrair regra de negócio para controllers/services; efeito inverso no cancelamento (P-09b) | AP-07 |
 | P-10 | Callbacks → async/await com transação; exclusão com dependentes (P-10b) | AP-09 |
 | P-11 | Injeção de dependência no lugar de estado global | AP-08 |
 | P-12 | Modernizar APIs deprecated | AP-14 |
@@ -85,6 +85,7 @@ class Settings:
     PORT = int(os.environ.get("PORT", "5000"))
     DATABASE_PATH = os.environ.get("DATABASE_PATH", "loja.db")
     ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN")  # sem default: rotas admin ficam fechadas
+    TOKEN_TTL_SECONDS = int(os.environ.get("TOKEN_TTL_SECONDS", "3600"))
 ```
 **Node — `src/config/index.js`:**
 ```js
@@ -199,37 +200,124 @@ Endpoints de health devolvem só status/contagens — nunca `secret_key`, caminh
 def executar_query():
     cursor.execute(request.get_json()["sql"])
 ```
-**Depois:** remova a execução de SQL arbitrário (registre a remoção no relatório final). Rotas administrativas legítimas ficam atrás de um middleware:
+**Depois:** remova a execução de SQL arbitrário (registre a remoção no relatório final). Todas as outras rotas citadas em findings AP-06/AP-10 seguem a matriz de acesso abaixo.
+
+### Matriz de acesso (obrigatória para AP-06/AP-10)
+
+Dê a **cada rota citada no finding** um nível. A matriz vira a checklist de ações da Fase 3 (uma ação por rota) e é impressa no plano.
+
+| Nível | Quando usar | Exemplos | Middleware |
+|---|---|---|---|
+| público | Anônima por natureza | `POST /login`, cadastro de conta, `GET /health`, leitura de catálogo público | nenhum |
+| autenticado | Ação do próprio usuário. Se o corpo traz o id do dono (`usuario_id`), ele precisa ser o do token (ou o chamador é admin) | `POST /pedidos`, `POST /tasks` | `require_auth` |
+| dono ou admin | Rota com `<id>` de uma conta ou de dados de uma conta | `GET/PUT/DELETE /users/<id>` (inclui **troca de senha e e-mail**), `GET /pedidos/usuario/<id>` | `require_self_or_admin` |
+| admin | Dados de todos, catálogo, status, papéis, relatórios, reset | `GET /usuarios`, `GET /pedidos`, `PUT /pedidos/<id>/status`, `POST/PUT/DELETE /produtos`, `/relatorios/*`, `/admin/*` | `require_admin` |
+
+Regras:
+1. A proteção vale para a **rota inteira**. Proteger só o campo `role` e deixar `PUT /users/<id>` aberto ainda permite que um anônimo troque a senha do admin.
+2. Dentro de uma rota "dono ou admin", campos de privilégio (`role`, `active`) continuam exigindo admin.
+3. Rota que o finding cita fica protegida. "Proteger só o `/admin/*` e registrar o resto como decisão de negócio" não resolve o finding. Proteger rota é exceção de contrato prevista (regra 3 do SKILL.md).
+4. Contrato: com credencial válida, a resposta é igual à da baseline. O login mantém as chaves originais e **acrescenta** `token`. Documente os headers no README/`api.http` e liste tudo em *Contract changes*.
+
+**Python (Flask):**
 ```python
+# src/services/token_service.py — token assinado, sem dependência nova (itsdangerous vem com o Flask)
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
+from src.config.settings import Settings
+
+def _serializer():
+    return URLSafeTimedSerializer(Settings.SECRET_KEY, salt="auth-token")
+
+def emitir(user_id: int, role: str) -> str:
+    return _serializer().dumps({"id": user_id, "role": role})
+
+def ler(token: str):
+    try:
+        return _serializer().loads(token, max_age=Settings.TOKEN_TTL_SECONDS)
+    except (BadSignature, SignatureExpired):
+        return None
+
 # src/middlewares/auth.py
 from functools import wraps
-from flask import request
 from hmac import compare_digest
+from flask import g, request
 from src.config.settings import Settings
-from src.middlewares.error_handler import UnauthorizedError
+from src.middlewares.error_handler import ForbiddenError, UnauthorizedError
+from src.services import token_service
+
+def _identidade():
+    admin_token = request.headers.get("X-Admin-Token", "")
+    if Settings.ADMIN_TOKEN and compare_digest(admin_token, Settings.ADMIN_TOKEN):
+        return {"id": None, "role": "admin"}
+    auth = request.headers.get("Authorization", "")
+    return token_service.ler(auth[7:]) if auth.startswith("Bearer ") else None
+
+def require_auth(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        g.identidade = _identidade()
+        if not g.identidade:
+            raise UnauthorizedError("Autenticação necessária")
+        return fn(*args, **kwargs)
+    return wrapper
 
 def require_admin(fn):
     @wraps(fn)
+    @require_auth
     def wrapper(*args, **kwargs):
-        token = request.headers.get("X-Admin-Token", "")
-        if not Settings.ADMIN_TOKEN or not compare_digest(token, Settings.ADMIN_TOKEN):
-            raise UnauthorizedError("Acesso administrativo requer X-Admin-Token válido")
+        if g.identidade["role"] != "admin":
+            raise ForbiddenError("Acesso restrito a administradores")
         return fn(*args, **kwargs)
     return wrapper
+
+def require_self_or_admin(param: str = "user_id"):
+    def decorator(fn):
+        @wraps(fn)
+        @require_auth
+        def wrapper(*args, **kwargs):
+            ident = g.identidade
+            if ident["role"] != "admin" and ident["id"] != kwargs[param]:
+                raise ForbiddenError("Acesso negado")
+            return fn(*args, **kwargs)
+        return wrapper
+    return decorator
+
+# src/views/usuario_routes.py
+@bp.route("/usuarios/<int:usuario_id>", methods=["PUT"])
+@require_self_or_admin("usuario_id")          # troca de senha/e-mail só pelo dono ou admin
+def atualizar_usuario(usuario_id):
+    return jsonify(usuario_controller.atualizar(usuario_id, request.get_json(), g.identidade))
+# no controller: se "role"/"active" no corpo e identidade não é admin → ForbiddenError
 ```
+**Node (Express):**
 ```js
 // src/middlewares/auth.js
 const crypto = require('crypto');
-module.exports = (config) => (req, res, next) => {
-  const token = Buffer.from(req.get('X-Admin-Token') || '');
-  const expected = Buffer.from(config.adminToken || '');
-  if (!expected.length || token.length !== expected.length || !crypto.timingSafeEqual(token, expected)) {
-    return res.status(401).json({ error: 'Unauthorized' });
-  }
-  next();
+const safeEqual = (a, b) => a.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);
+
+module.exports = ({ config, tokenService }) => {
+  const identify = (req) => {
+    if (safeEqual(Buffer.from(req.get('X-Admin-Token') || ''), Buffer.from(config.adminToken || ''))) {
+      return { id: null, role: 'admin' };
+    }
+    const [scheme, token] = (req.get('Authorization') || '').split(' ');
+    return scheme === 'Bearer' ? tokenService.verify(token) : null; // HMAC com crypto.createHmac
+  };
+  const requireAuth = (req, res, next) => {
+    req.identity = identify(req);
+    return req.identity ? next() : res.status(401).json({ error: 'Unauthorized' });
+  };
+  const requireAdmin = (req, res, next) => requireAuth(req, res, () =>
+    (req.identity.role === 'admin' ? next() : res.status(403).json({ error: 'Forbidden' })));
+  const requireSelfOrAdmin = (param = 'id') => (req, res, next) => requireAuth(req, res, () =>
+    (req.identity.role === 'admin' || String(req.identity.id) === req.params[param]
+      ? next() : res.status(403).json({ error: 'Forbidden' })));
+  return { requireAuth, requireAdmin, requireSelfOrAdmin };
 };
 ```
-Token falso (`'fake-jwt-token-' + id`) → token assinado com HMAC do `SECRET_KEY` (`itsdangerous.URLSafeTimedSerializer` no Flask; `crypto.createHmac` no Node) mantendo a chave `token` na resposta.
+Token falso (`'fake-jwt-token-' + id`) → token assinado com HMAC do `SECRET_KEY` (como acima), mantendo a chave `token` na resposta. Mantenha o formato de erro do contrato (`erro`/`error`, JSON ou texto). Adicione `ForbiddenError` (403) ao error handler (P-08).
+
+**Validação:** para cada rota da matriz, (a) o request da baseline com credencial válida tem o mesmo status e as mesmas chaves; (b) sem credencial responde 401; (c) nas rotas "dono ou admin", o token de **outro** usuário recebe 403. Rode também o cenário de Impact do finding, ex.: `PUT /users/1 {"password":"x"}` anônimo → 401, e o login do admin com a senha original continua funcionando.
 
 ## P-07 — Eliminar N+1
 
@@ -288,6 +376,7 @@ class AppError(Exception):
 
 class ValidationError(AppError): status_code = 400
 class UnauthorizedError(AppError): status_code = 401
+class ForbiddenError(AppError): status_code = 403
 class NotFoundError(AppError): status_code = 404
 class ConflictError(AppError): status_code = 409
 
@@ -355,6 +444,55 @@ def criar_pedido(db, notifier, dados):
     notifier.pedido_criado(resultado["pedido_id"], dados["usuario_id"])
     return resultado
 ```
+
+### P-09b — Efeito inverso: devolver o estoque no cancelamento
+
+Aplica-se quando o código legado **anuncia** um efeito que não executa (`print("... cancelado. Devolver estoque.")`, comentário, `TODO`) ou quando uma operação de desfazer (cancelar, estornar, remover item) não reverte o que a criação fez (estoque, saldo, vagas). O efeito anunciado é requisito: mover o log para um `notification_service` não resolve o finding.
+
+**Antes:**
+```python
+models.atualizar_status_pedido(pedido_id, novo_status)
+if novo_status == "cancelado":
+    print("NOTIFICAÇÃO: Pedido " + str(pedido_id) + " cancelado. Devolver estoque.")
+```
+**Depois (Python, sqlite3):**
+```python
+# src/models/pedido_model.py — só persistência, parametrizada
+def buscar_status(db, pedido_id):
+    row = db.execute("SELECT status FROM pedidos WHERE id = ?", (pedido_id,)).fetchone()
+    return row["status"] if row else None
+
+def itens(db, pedido_id):
+    return db.execute("SELECT produto_id, quantidade FROM itens_pedido WHERE pedido_id = ?", (pedido_id,)).fetchall()
+
+def ajustar_estoque(db, produto_id, delta):
+    db.execute("UPDATE produtos SET estoque = estoque + ? WHERE id = ?", (delta, produto_id))
+
+# src/controllers/pedido_controller.py — a regra fica aqui
+def atualizar_status(db, notifier, pedido_id, novo_status):
+    validar_status(novo_status)
+    with db:  # transação: status e estoque mudam juntos ou nada muda
+        atual = pedido_model.buscar_status(db, pedido_id)
+        if atual is None:
+            raise NotFoundError("Pedido não encontrado")  # se a baseline devolvia 200, liste em Contract changes
+        entrando = novo_status == STATUS_CANCELADO and atual != STATUS_CANCELADO
+        saindo = atual == STATUS_CANCELADO and novo_status != STATUS_CANCELADO
+        itens = pedido_model.itens(db, pedido_id)
+        if saindo:
+            validar_estoque_disponivel(db, itens)        # mesma checagem da criação do pedido (400 se faltar)
+        for item in itens:
+            if entrando:
+                pedido_model.ajustar_estoque(db, item["produto_id"], +item["quantidade"])
+            elif saindo:
+                pedido_model.ajustar_estoque(db, item["produto_id"], -item["quantidade"])
+        pedido_model.atualizar_status(db, pedido_id, novo_status)
+    notifier.status_alterado(pedido_id, novo_status)   # depois do commit
+```
+**Regras:**
+1. O estoque acompanha a **transição**, não o valor recebido. Entrar em `cancelado` devolve, cancelar de novo não devolve de novo, e sair de `cancelado` baixa outra vez com a mesma validação da criação.
+2. Status e estoque mudam na mesma transação (P-10).
+3. A notificação vai para um service e é disparada depois do commit.
+4. Valide com o banco: estoque antes do pedido = E; depois do pedido = E − q; depois de cancelar = E; depois de cancelar de novo = E.
 
 ## P-10 — Callbacks → async/await com transação
 

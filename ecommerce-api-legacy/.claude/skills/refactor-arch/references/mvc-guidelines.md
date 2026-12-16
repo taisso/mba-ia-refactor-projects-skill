@@ -52,7 +52,7 @@ HTTP request → View/Route → Controller → Model (dados) → Controller → 
     │   └── <servico>_service.py
     └── middlewares/
         ├── error_handler.py
-        └── auth.py             # se houver rotas administrativas
+        └── auth.py             # se houver rotas protegidas (matriz de acesso do P-06)
 ```
 
 - Mantenha `python app.py` funcionando (shim na raiz). Se o projeto já usa pacotes na raiz (`models/`, `routes/`), é aceitável manter na raiz em vez de `src/`, desde que as camadas e o composition root existam.

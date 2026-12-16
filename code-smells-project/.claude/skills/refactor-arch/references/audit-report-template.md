@@ -10,11 +10,12 @@ O relatório é salvo em Markdown no caminho recebido como argumento e impresso 
 4. **Domain:** o mesmo domínio descrito na Fase 1 (ex.: "Task Manager (tarefas, categorias, usuários, relatórios)").
 5. **Anti-pattern:** ID e nome do catálogo (ex.: `AP-01 SQL Injection`).
 6. **Description:** o que foi encontrado, citando o trecho problemático (curto, entre crases).
-7. **Impact:** consequência concreta (segurança, manutenção, performance).
-8. **Recommendation:** ação + referência ao padrão do playbook (`P-xx`). Quando o finding cobre mais de uma operação ou local (ex.: checkout **e** exclusão), nomeie cada ação explicitamente — a Fase 3 transforma cada uma em um item verificável.
+7. **Impact:** consequência concreta (segurança, manutenção, performance). Em CRITICAL/HIGH, escreva-a como cenário observável: quem faz o quê e o que acontece (ex.: "cliente anônimo envia `PUT /users/1` com `password` e passa a logar como admin"; "cancelar um pedido não devolve o estoque dos itens"). Se há mais de uma consequência, liste cada uma separada por `; `. A Fase 3 reproduz cada cenário antes e confere que ele deixou de acontecer depois.
+8. **Recommendation:** ação + referência ao padrão do playbook (`P-xx`). Quando o finding cobre mais de uma operação ou local (ex.: checkout **e** exclusão), nomeie cada ação explicitamente — a Fase 3 transforma cada uma em um item verificável. Em findings AP-06/AP-10, liste **cada rota** com seu nível de acesso (matriz do P-06), sem deixar rota citada "para decisão de negócio".
 9. **Summary** confere com a contagem real dos findings.
 10. A seção **Deprecated APIs** é obrigatória (lista ou "Nenhuma API deprecated detectada").
 11. Idioma: rótulos em inglês (como abaixo); descrições podem ser em português.
+12. **Depois da confirmação, só acréscimo.** A Fase 3 não altera findings, numeração, ordem, Summary nem Total. A única mudança permitida é acrescentar, depois do bloco `Total`, a seção `## Phase 3 notes` com uma linha por finding que a baseline provou ser falso positivo. Sem falso positivo, a seção não existe.
 
 ## Estrutura
 
@@ -69,7 +70,12 @@ CRITICAL: <n> | HIGH: <n> | MEDIUM: <n> | LOW: <n>
 ================================
 Total: <N> findings
 ================================
+
+## Phase 3 notes
+- F-xx — false positive: <cenário rodado na app original e resultado; mecanismo no código (arquivo:linha) que impede a consequência>
 ````
+
+A seção `## Phase 3 notes` só aparece se a Fase 3 encontrar falso positivo (regra 12); a Fase 2 nunca a escreve.
 
 ## Exemplo de finding bem preenchido
 

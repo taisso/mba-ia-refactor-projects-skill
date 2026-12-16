@@ -102,8 +102,9 @@ grep -rnE "md5|sha1\(|createHash\(|base64|b64encode" --include=*.py --include=*.
 **Sinais:**
 - Rota que executa SQL/código vindo do request (`execute(dados["sql"])`, `eval`).
 - Rotas `/admin/*`, `reset`, `delete` em massa, relatórios financeiros, exclusão de usuários sem verificação de identidade/perfil.
+- Rota que altera credencial ou identidade de uma conta (senha, e-mail, `role`, `active`) recebendo o id do alvo na URL/corpo, sem conferir que quem chama é o dono da conta ou admin. Basta um request anônimo para trocar a senha do admin e entrar como ele (account takeover).
 
-**Recomendação:** remover execução arbitrária; proteger rotas administrativas com middleware de autorização.
+**Recomendação:** remover execução arbitrária. **Proteger cada rota citada no finding**, com o nível de acesso da matriz do P-06 (admin / dono ou admin / autenticado). A proteção vale para a rota inteira, não para um campo: `PUT /users/<id>` exige dono ou admin mesmo quando o corpo só traz `name`. Campos de privilégio (`role`, `active`) exigem admin.
 
 ## AP-07 — Regra de negócio no lugar errado · HIGH
 
@@ -112,6 +113,7 @@ grep -rnE "md5|sha1\(|createHash\(|base64|b64encode" --include=*.py --include=*.
 - Cálculos de domínio (descontos, totais, status, atraso, taxas) dentro de rota ou de função de acesso a dados.
 - Efeitos colaterais (notificação, e-mail, pagamento) disparados direto da rota.
 - Camada `services/` existe mas não é usada pelas rotas.
+- Efeito anunciado e não executado (comentário, log ou mensagem como "Devolver estoque", "estornar", `TODO`), ou operação inversa ausente: cancelamento/estorno que não desfaz o que a criação fez (estoque, saldo, vagas). Nomeie esse efeito como **ação própria** na *Recommendation* e como consequência própria no *Impact* (Playbook P-09b), para que a Fase 3 não o trate como simples mudança de camada.
 
 ## AP-08 — Estado global mutável / sem injeção de dependência · HIGH
 
@@ -132,8 +134,11 @@ grep -rnE "md5|sha1\(|createHash\(|base64|b64encode" --include=*.py --include=*.
 **Sinais:**
 - Token fabricado (`'fake-jwt-token-' + id`), sem assinatura nem verificação.
 - Login retorna dados do usuário mas nenhuma rota verifica credencial depois.
+- Rotas que leem ou alteram dados de outros usuários sem credencial: listar todos os usuários/pedidos, ver pedidos de um usuário pelo id, mudar status de pedido, criar/editar/remover itens de catálogo, alterar senha/e-mail.
 
-**Recomendação:** token assinado (HMAC com segredo de config / JWT) + middleware que valida; ou, no mínimo, proteger as rotas administrativas.
+**Recomendação:** o login emite token assinado (HMAC com segredo de config / JWT) e um middleware o valida. **Toda rota citada no finding recebe proteção**, com o nível de acesso da matriz do P-06. Não existe recomendação parcial como "no mínimo as rotas administrativas" ou "as demais ficam como decisão de negócio". Proteger uma rota já é exceção de contrato prevista na regra 3 do SKILL.md. Só fica pública a rota que é anônima por natureza (login, cadastro de conta, health, leitura de catálogo público), e o relatório diz por quê.
+
+**Como registrar (AP-06 e AP-10):** na *Recommendation*, liste cada rota com o seu nível, ex.: `GET /usuarios` → admin; `PUT /usuarios/<id>` → dono ou admin; `POST /pedidos` → autenticado (dono do `usuario_id`); `POST /login` → público. A Fase 3 transforma cada rota em uma ação verificável.
 
 ## AP-11 — Query N+1 · MEDIUM
 
