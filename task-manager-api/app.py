@@ -1,57 +1,47 @@
-"""Composition root. Start: `python app.py` (ou `flask --app app run`)."""
+"""Composition root: cria a app, carrega config, inicializa banco, services, rotas e middlewares.
+
+Start: `python app.py` (ou `flask --app app run`, que usa create_app()).
+"""
 import logging
-import os
 
 from dotenv import load_dotenv
 from flask import Flask
 from flask_cors import CORS
 
-import models  # noqa: F401  (registra os models no metadata antes do create_all)
-from config.settings import load_settings
+from config.settings import load_settings, server_options
 from database import db
 from middlewares.error_handler import register_error_handlers
-from routes import register_blueprints
+from routes.category_routes import category_bp
+from routes.report_routes import report_bp
+from routes.system_routes import system_bp
+from routes.task_routes import task_bp
+from routes.user_routes import user_bp
 from services.notification_service import NotificationService
-from services.token_service import TokenService
 
 
-def create_app(settings=None):
+def create_app(config_overrides=None, notifier=None):
     load_dotenv()
-    logging.basicConfig(
-        level=os.environ.get('LOG_LEVEL', 'INFO').upper(),
-        format='%(asctime)s %(levelname)s %(name)s: %(message)s',
-    )
-    settings = settings or load_settings()
-
     app = Flask(__name__)
-    app.config.update(
-        SECRET_KEY=settings.SECRET_KEY,
-        SQLALCHEMY_DATABASE_URI=settings.DATABASE_URL,
-        SQLALCHEMY_TRACK_MODIFICATIONS=False,
-        ADMIN_TOKEN=settings.ADMIN_TOKEN,
-        HOST=settings.HOST,
-        PORT=settings.PORT,
-        DEBUG=settings.DEBUG,
-    )
-    app.extensions['token_service'] = TokenService(settings.SECRET_KEY, settings.TOKEN_MAX_AGE)
-    app.extensions['notification_service'] = NotificationService(
-        settings.SMTP_HOST, settings.SMTP_PORT, settings.SMTP_USER, settings.SMTP_PASSWORD,
-    )
+    app.config.update(load_settings())
+    if config_overrides:
+        app.config.update(config_overrides)
 
-    CORS(app)
+    logging.basicConfig(level=app.config["LOG_LEVEL"], format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+    CORS(app, origins=app.config["CORS_ORIGINS"])
     db.init_app(app)
+    app.extensions["notifier"] = notifier or NotificationService.from_config(app.config)
+
+    for blueprint in (system_bp, task_bp, user_bp, report_bp, category_bp):
+        app.register_blueprint(blueprint)
     register_error_handlers(app)
-    register_blueprints(app)
 
     with app.app_context():
+        import models  # noqa: F401  (registra as tabelas)
         db.create_all()
     return app
 
 
-if __name__ == '__main__':
-    application = create_app()
-    application.run(
-        host=application.config['HOST'],
-        port=application.config['PORT'],
-        debug=application.config['DEBUG'],
-    )
+if __name__ == "__main__":
+    load_dotenv()
+    create_app().run(**server_options())

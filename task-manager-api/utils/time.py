@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
 
-def utcnow() -> datetime:
-    """UTC atual sem tzinfo: mesmo formato que as colunas DateTime já armazenam no SQLite."""
+def utcnow():
+    """Agora em UTC, naive, no mesmo formato que as colunas DateTime existentes guardam."""
     return datetime.now(timezone.utc).replace(tzinfo=None)

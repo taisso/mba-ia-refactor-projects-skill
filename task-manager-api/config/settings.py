@@ -1,51 +1,39 @@
-"""Configuração da aplicação lida do ambiente, com defaults seguros."""
+"""Configuração lida do ambiente. Nenhum segredo literal no código."""
 import logging
 import os
 import secrets
-from dataclasses import dataclass
 
 logger = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True)
-class Settings:
-    SECRET_KEY: str
-    DEBUG: bool
-    HOST: str
-    PORT: int
-    DATABASE_URL: str
-    ADMIN_TOKEN: str
-    TOKEN_MAX_AGE: int
-    SMTP_HOST: str
-    SMTP_PORT: int
-    SMTP_USER: str
-    SMTP_PASSWORD: str
+def _secret_key():
+    key = os.environ.get("SECRET_KEY")
+    if not key:
+        key = secrets.token_hex(32)
+        logger.warning("SECRET_KEY não definida; usando chave aleatória temporária (tokens expiram a cada restart).")
+    return key
 
 
-def _env_bool(name: str, default: str = "0") -> bool:
-    return os.environ.get(name, default).strip().lower() in ("1", "true", "yes", "on")
+def load_settings():
+    """Monta o dict de config da app a partir das variáveis de ambiente."""
+    return {
+        "SECRET_KEY": _secret_key(),
+        "SQLALCHEMY_DATABASE_URI": os.environ.get("DATABASE_URL", "sqlite:///tasks.db"),
+        "SQLALCHEMY_TRACK_MODIFICATIONS": False,
+        "TOKEN_TTL_SECONDS": int(os.environ.get("TOKEN_TTL_SECONDS", "3600")),
+        "CORS_ORIGINS": os.environ.get("CORS_ORIGINS", "*"),
+        "SMTP_HOST": os.environ.get("SMTP_HOST", ""),
+        "SMTP_PORT": int(os.environ.get("SMTP_PORT", "587")),
+        "SMTP_USER": os.environ.get("SMTP_USER", ""),
+        "SMTP_PASSWORD": os.environ.get("SMTP_PASSWORD", ""),
+        "LOG_LEVEL": os.environ.get("LOG_LEVEL", "INFO"),
+    }
 
 
-def load_settings() -> Settings:
-    secret_key = os.environ.get("SECRET_KEY", "")
-    if not secret_key:
-        secret_key = secrets.token_hex(32)
-        logger.warning("SECRET_KEY não definida; usando chave aleatória temporária (tokens não sobrevivem a restart).")
-
-    admin_token = os.environ.get("ADMIN_TOKEN", "")
-    if not admin_token:
-        logger.warning("ADMIN_TOKEN não definido; rotas administrativas aceitam apenas token de login de um admin.")
-
-    return Settings(
-        SECRET_KEY=secret_key,
-        DEBUG=_env_bool("FLASK_DEBUG"),
-        HOST=os.environ.get("HOST", "127.0.0.1"),
-        PORT=int(os.environ.get("PORT", "5000")),
-        DATABASE_URL=os.environ.get("DATABASE_URL", "sqlite:///tasks.db"),
-        ADMIN_TOKEN=admin_token,
-        TOKEN_MAX_AGE=int(os.environ.get("TOKEN_MAX_AGE", "86400")),
-        SMTP_HOST=os.environ.get("SMTP_HOST", ""),
-        SMTP_PORT=int(os.environ.get("SMTP_PORT", "587")),
-        SMTP_USER=os.environ.get("SMTP_USER", ""),
-        SMTP_PASSWORD=os.environ.get("SMTP_PASSWORD", ""),
-    )
+def server_options():
+    """Parâmetros do servidor de desenvolvimento (python app.py)."""
+    return {
+        "host": os.environ.get("HOST", "127.0.0.1"),
+        "port": int(os.environ.get("PORT", "5000")),
+        "debug": os.environ.get("FLASK_DEBUG", "0") == "1",
+    }

@@ -1,13 +1,13 @@
-"""Exceções de domínio, convertidas em JSON pelo error handler central."""
+"""Exceções de domínio. O error handler central as converte em {"error": ...}."""
 
 
 class AppError(Exception):
     status_code = 400
 
-    def __init__(self, message: str, status_code: int | None = None):
+    def __init__(self, message, status_code=None):
         super().__init__(message)
         self.message = message
-        if status_code is not None:
+        if status_code:
             self.status_code = status_code
 
 

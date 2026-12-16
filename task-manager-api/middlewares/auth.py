@@ -1,46 +1,61 @@
-"""Identificação do chamador e autorização das rotas administrativas.
-
-Aceita duas credenciais:
-- `Authorization: Bearer <token>` emitido por POST /login (assinado) de um usuário admin ativo;
-- `X-Admin-Token: <ADMIN_TOKEN>` para automação/operação.
-"""
+"""Autenticação por token Bearer assinado e autorização por rota (matriz de acesso)."""
 from functools import wraps
-from hmac import compare_digest
 
-from flask import current_app, request
+from flask import g, request
 
 from errors import ForbiddenError, UnauthorizedError
 from models.user import User
+from services import token_service
 
 
-def _valid_admin_token():
-    expected = current_app.config.get('ADMIN_TOKEN', '')
-    received = request.headers.get('X-Admin-Token', '')
-    return bool(expected and received) and compare_digest(received.encode(), expected.encode())
-
-
-def current_user():
-    header = request.headers.get('Authorization', '')
-    if not header.startswith('Bearer '):
+def current_identity():
+    """Usuário ativo do header Authorization: Bearer <token>, ou None."""
+    header = request.headers.get("Authorization", "")
+    if not header.startswith("Bearer "):
         return None
-    user_id = current_app.extensions['token_service'].verify(header[len('Bearer '):].strip())
-    user = User.get(user_id) if user_id else None
+    user_id = token_service.read_token(header[len("Bearer "):].strip())
+    if user_id is None:
+        return None
+    user = User.get(user_id)
     return user if user and user.active else None
 
 
-def is_admin_request():
-    if _valid_admin_token():
-        return True
-    user = current_user()
-    return bool(user and user.is_admin())
+def optional_auth(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        g.current_user = current_identity()
+        return fn(*args, **kwargs)
+    return wrapper
+
+
+def require_auth(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        g.current_user = current_identity()
+        if g.current_user is None:
+            raise UnauthorizedError("Autenticação necessária")
+        return fn(*args, **kwargs)
+    return wrapper
 
 
 def require_admin(fn):
     @wraps(fn)
+    @require_auth
     def wrapper(*args, **kwargs):
-        if not is_admin_request():
-            if current_user():
-                raise ForbiddenError('Acesso restrito a administradores')
-            raise UnauthorizedError('Acesso restrito a administradores')
+        if not g.current_user.is_admin():
+            raise ForbiddenError("Acesso restrito a administradores")
         return fn(*args, **kwargs)
     return wrapper
+
+
+def require_self_or_admin(param="user_id"):
+    def decorator(fn):
+        @wraps(fn)
+        @require_auth
+        def wrapper(*args, **kwargs):
+            user = g.current_user
+            if not user.is_admin() and user.id != kwargs[param]:
+                raise ForbiddenError("Acesso negado")
+            return fn(*args, **kwargs)
+        return wrapper
+    return decorator
