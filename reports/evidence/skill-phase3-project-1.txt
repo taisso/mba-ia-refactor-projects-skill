@@ -1,0 +1,110 @@
+# Projeto 1 — saída final da Fase 3, como a skill gerou
+
+================================
+PHASE 3: REFACTORING COMPLETE
+================================
+## New Project Structure
+code-smells-project/
+├── app.py                 # entry point: python app.py
+├── requirements.txt
+├── .env.example
+├── README.md
+└── src/
+    ├── app.py             # create_app(): composition root
+    ├── database.py        # conexão por request, transaction(), schema, seed, migração de senhas
+    ├── errors.py
+    ├── config/            settings.py, constants.py
+    ├── models/            produto_model.py, usuario_model.py, pedido_model.py
+    ├── controllers/       produto, usuario, pedido, relatorio, sistema, validators.py
+    ├── views/             produto, usuario, pedido, relatorio, sistema (_routes.py)
+    ├── services/          password_service.py, token_service.py, notification_service.py
+    └── middlewares/       auth.py, error_handler.py
+
+**Findings addressed**
+
+- **✓ F-01** Todas as queries usam placeholders `?`, inclusive a busca dinâmica (`src/models/*`).
+- **✓ F-02a** `POST /admin/query` foi removido.
+- **✓ F-02b** `POST /admin/reset-db` exige admin.
+- **✓ F-03a** O cadastro grava a senha com hash scrypt.
+- **✓ F-03b** O seed também grava hash.
+- **✓ F-03c** O login verifica o hash em código, não no `WHERE`.
+- **✓ F-03d** Senhas legadas em texto puro são convertidas para hash no boot.
+- **✓ F-04a** `to_dict` de usuário não inclui `senha`.
+- **✓ F-04b** `/health` não devolve mais `secret_key`, `db_path` nem `debug`.
+- **✓ F-05a** `SECRET_KEY`, `HOST`, `PORT` e `DATABASE_PATH` vêm do ambiente; sem `SECRET_KEY`, é gerada uma chave aleatória com aviso no log.
+- **✓ F-05b** As senhas de seed vêm de `SEED_*`; sem elas, são aleatórias e não aparecem no log.
+- **✓ F-05c** Debug desligado por padrão (`FLASK_DEBUG`).
+- **✓ F-06** God modules decompostos em config, models, controllers, views, services e middlewares; `app.py` não tem mais handlers.
+- **✓ F-07a** O login emite token HMAC (itsdangerous) com expiração, no campo `token`.
+- **✓ F-07b–d** `POST`, `PUT` e `DELETE /produtos` → admin.
+- **✓ F-07e** `GET /usuarios` → admin.
+- **✓ F-07f** `GET /usuarios/<id>` → dono ou admin.
+- **✓ F-07g** `POST /pedidos` → autenticado, e o `usuario_id` tem de ser o do token (ou admin).
+- **✓ F-07h** `GET /pedidos` → admin.
+- **✓ F-07i** `GET /pedidos/usuario/<id>` → dono ou admin.
+- **✓ F-07j** `PUT /pedidos/<id>/status` → admin.
+- **✓ F-07k** `GET /relatorios/vendas` → admin.
+- **✓ F-08a** Checkout numa única transação (`BEGIN IMMEDIATE`) com baixa condicional de estoque e rollback em qualquer erro.
+- **✓ F-08b** Exclusão de produto já vendido vira exclusão lógica (`ativo=0`), em transação; produto sem vendas é apagado de fato.
+- **✓ F-09a** Desconto e regras de pedido estão nos controllers; as faixas ficam em `constants.py`.
+- **✓ F-09b** Cancelar devolve o estoque, uma única vez; reativar um pedido cancelado baixa o estoque de novo.
+- **✓ F-09c** `NotificationService` é injetado pelo composition root e chamado depois do commit.
+- **✓ F-09d** Pedido inexistente → 404.
+- **✓ F-10** Uma conexão por request em `flask.g`; serviços ficam em `app.extensions`.
+- **✓ F-11** Pedidos e itens montados com JOIN; relatório com `GROUP BY status`.
+- **✓ F-12** Error handler central; um erro 500 não expõe mais a mensagem interna.
+- **✓ F-13 / F-14** Validadores e `to_dict` em um só lugar; tipos verificados, quantidade inteira > 0, e-mail único.
+- **✓ F-15** Debug lido do ambiente.
+- **✓ F-16** Constantes nomeadas.
+- **✓ F-17** `logging` no lugar de `print`.
+- **✓ F-18** Imports mortos removidos; `id` renomeado.
+
+**Impact verification (CRITICAL/HIGH)**
+
+| | Finding | Cenário | Antes | Depois |
+|---|---|---|---|---|
+| ✓ | F-01 | Login com `admin@loja.com' --` | 200, logado como Admin | 401 |
+| ✓ | F-01 | Busca com `UNION` | 200 com e-mails e senhas | 200 com `[]` |
+| ✓ | F-01 | Pedido com `produto_id` `"1 OR 1=1"` | estoque de todos os produtos −1 | 400, estoques intactos |
+| ✓ | F-02 | `/admin/query` anônimo lendo senhas | 200 com credenciais | 404 |
+| ✓ | F-02 | `/admin/query` promovendo usuário a admin | `tipo` virou `admin` | 404, continua `cliente` |
+| ✓ | F-02 | `/admin/reset-db` anônimo | 200, banco apagado | 401, dados intactos |
+| ✓ | F-03 | Senha do admin no banco | `admin123` | hash scrypt |
+| ✓ | F-03 | Senha de usuário novo no banco | `minhasenha` | hash scrypt |
+| ✓ | F-04 | `GET /usuarios` anônimo | 200 com senhas | 401; com token admin, sem `senha` |
+| ✓ | F-04 | `GET /health` | devolve `secret_key` | sem segredos |
+| ✓ | F-05 | Login admin/admin123 sem `SEED_*` configurado | 200 | 401 |
+| ✓ | F-07 | 9 rotas chamadas sem credencial | 200/201 | 401 em todas |
+| ✓ | F-07 | Token de cliente em dados de outro usuário | 200 | 403 |
+| ✓ | F-07 | Token de cliente nas 8 rotas admin | 200 | 403 |
+| ✓ | F-08a / F-10 | Checkout que falha no meio | pedido gravado com 0 itens | 400, nenhum pedido criado |
+| ✓ | F-08a | Itens 5 + 5 da Cadeira (estoque 8) | 201, estoque −2 | 400, rollback, estoque 8 |
+| ✓ | F-08b | Excluir produto já vendido | histórico mostra "Desconhecido", 1 item órfão | nome preservado, 0 órfãos |
+| ✓ | F-09b | Cancelar pedido | estoque 22 → 22 | 22 → 25; cancelar de novo: 25; reativar: 22 |
+| ✓ | F-09d | Status de pedido inexistente | 200 | 404 |
+| ✓ | F-06 / F-09a / F-10 (estrutural) | grep | — | nenhum SQL fora de models/`database.py`; nenhum `global`; nenhum `check_same_thread` |
+
+**Contract changes (intentional)**
+
+- `POST /admin/query` foi removido (agora responde 404).
+- As rotas da matriz exigem credencial. Com token válido, a resposta é igual à da baseline; sem token, 401; com token sem permissão, 403.
+- `POST /login` acrescenta o campo `token`.
+- `senha` saiu das respostas de `GET /usuarios` e `GET /usuarios/<id>`.
+- `GET /health` não devolve mais `secret_key`, `db_path` nem `debug`.
+- Todo erro segue o formato `{"erro", "sucesso": false}`, e um 500 responde só "Erro interno".
+- Validação mais estrita:
+  - tipos numéricos nos produtos;
+  - quantidade inteira > 0 nos itens;
+  - e-mail duplicado → 409;
+  - atualizar produto passa a validar nome e categoria, como no cadastro.
+- Pedido inexistente em `PUT .../status` → 404.
+- Exclusão de produto já vendido passa a ser lógica.
+- O host padrão agora é `127.0.0.1`. Use `HOST=0.0.0.0` em contêiner.
+
+**Validation**
+
+  ✓ Application boots without errors (python app.py)
+  ✓ All endpoints respond correctly (29/34 match baseline; as 5 diferenças são exceções intencionais)
+  ✓ Impact of every CRITICAL/HIGH no longer reproduces (25/25 scenarios)
+  ✓ No CRITICAL/HIGH anti-patterns remaining
+================================

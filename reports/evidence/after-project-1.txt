@@ -1,36 +1,231 @@
-# Projeto 1 — validação pós-refatoração (2026-12-13)
-# Boot: `python app.py` -> " * Debug mode: off", sem traceback.
-# Comparação lado a lado: original (git HEAD, porta 5001) x refatorado (porta 5000),
-# mesmos 20 requests da baseline; compara status + formato recursivo das chaves JSON.
+# Projeto 1 — depois da refatoração (mesmos requests e cenários)
 
-OK   GET /
-DIFF GET /health -.db_path -.debug -.secret_key          # intencional: segredo/config removidos
-OK   GET /produtos
-OK   GET /produtos/busca?q=Mouse
-OK   GET /produtos/1
-OK   GET /produtos/999
-OK   POST /produtos
-DIFF POST /produtos +.sucesso                             # intencional: envelope de erro padronizado
-OK   PUT /produtos/11
-OK   DELETE /produtos/11
-DIFF GET /usuarios -.dados[].senha                        # intencional: senha removida
-DIFF GET /usuarios/1 -.dados.senha                        # intencional: senha removida
-OK   POST /usuarios
-OK   POST /login
-OK   POST /login
-OK   POST /pedidos
-OK   GET /pedidos
-OK   GET /pedidos/usuario/2
-OK   PUT /pedidos/1/status
-OK   GET /relatorios/vendas
+==================== Requests do inventário ====================
+01	GET /	200	{"endpoints":{"health":"/health","login":"/login","pedidos":"/pedidos","produtos":"/produtos","relatorios":"/relatorios/vendas","usuarios":"/usuarios"},"mensagem":"Bem-vindo \u00e0 API da Loja","versao":"1.0.0"}
+02	GET /produtos	200	{"dados":[{"ativo":1,"categoria":"informatica","criado_em":"2026-12-16 16:48:57","descricao":"Notebook potente para jogos","estoque":10,"id":1,"nome":"Notebook Gamer","preco":5999.99},{"ativo":1,"categoria":"informatica","criado_em":"2026-12-16 16:48:57","descricao":"Mouse sem fio ergon\u00f4mico","estoque":50,"id":2,"nome":"Mouse Wireless","preco":89.9},{"ativo":1,"categoria":"informatica","criado_em":"2026-12-16 16:48:57","descricao":"Teclado mec\u00e2nico RGB","estoque":30,"id":3,"nome":"Teclado Mec\u00e2nico","preco":299.9},{"ativo":1,"categoria":"informatica","criado_em":"2026-12-16 16:48:57","descricao":"Monitor 27 polegadas 144hz","estoque":15,"id":4,"nome":"Monitor 27''","preco":1899.9},{"ativo":1,"categoria":"informatica","criado_em":"2026-12-16 16:48:57","descricao":"Headset com microfone","estoque":25,"id":5,"nome":"Headset Gamer","preco":199.9},{"ativo":1,"categoria":"moveis","criado_em":"2026-12-16 16:48:57","descricao":"Cadeira ergon\u00f4mica","estoque":8,"id":6,"nome":"Cadeira Gamer","preco":1299.9},{"ativo":1,"categoria":"informatica","criado_em":"2026-12-16 16:48:57","descricao":"Webcam 1080p","estoque":20,"id":7,"nome":"Webcam HD","preco":249.9},{"ativo":1,"categoria":"informatica","criado_em":"2026-12-16 16:48:57","descricao":"Hub USB 3.0 7 portas","estoque":40,"id":8,"nome":"Hub USB","preco":79.9},{"ativo":1,"categoria":"informatica","criado_em":"2026-12-16 16:48:57","descricao":"SSD NVMe 1TB","estoque":35,"id":9,"nome":"SSD 1TB","preco":449.9},{"ativo":1,"categoria":"vestuario","criado_em":"2026-12-16 16:48:57","descricao":"Camiseta estampa c\u00f3digo","estoque":100,"id":10,"nome":"Camiseta Dev","preco":59.9}],"sucesso":true}
+03	GET /produtos/busca?q=Mouse	200	{"dados":[{"ativo":1,"categoria":"informatica","criado_em":"2026-12-16 16:48:57","descricao":"Mouse sem fio ergon\u00f4mico","estoque":50,"id":2,"nome":"Mouse Wireless","preco":89.9}],"sucesso":true,"total":1}
+04	GET /produtos/busca?categoria=moveis&preco_min=100&preco_max=2000	200	{"dados":[{"ativo":1,"categoria":"moveis","criado_em":"2026-12-16 16:48:57","descricao":"Cadeira ergon\u00f4mica","estoque":8,"id":6,"nome":"Cadeira Gamer","preco":1299.9}],"sucesso":true,"total":1}
+05	GET /produtos/1	200	{"dados":{"ativo":1,"categoria":"informatica","criado_em":"2026-12-16 16:48:57","descricao":"Notebook potente para jogos","estoque":10,"id":1,"nome":"Notebook Gamer","preco":5999.99},"sucesso":true}
+06	GET /produtos/999	404	{"erro":"Produto n\u00e3o encontrado","sucesso":false}
+07	POST /produtos	201	{"dados":{"id":11},"mensagem":"Produto criado","sucesso":true}
+08	POST /produtos	400	{"erro":"Nome \u00e9 obrigat\u00f3rio","sucesso":false}
+09	POST /produtos	400	{"erro":"Categoria inv\u00e1lida. V\u00e1lidas: ['informatica', 'moveis', 'vestuario', 'geral', 'eletronicos', 'livros']","sucesso":false}
+10	PUT /produtos/11	200	{"mensagem":"Produto atualizado","sucesso":true}
+11	PUT /produtos/999	404	{"erro":"Produto n\u00e3o encontrado","sucesso":false}
+12	PUT /produtos/11	400	{"erro":"Pre\u00e7o n\u00e3o pode ser negativo","sucesso":false}
+13	DELETE /produtos/11	200	{"mensagem":"Produto deletado","sucesso":true}
+14	DELETE /produtos/999	404	{"erro":"Produto n\u00e3o encontrado","sucesso":false}
+15	GET /usuarios	200	{"dados":[{"criado_em":"2026-12-16 16:48:57","email":"admin@loja.com","id":1,"nome":"Admin","tipo":"admin"},{"criado_em":"2026-12-16 16:48:57","email":"joao@email.com","id":2,"nome":"Jo\u00e3o Silva","tipo":"cliente"},{"criado_em":"2026-12-16 16:48:57","email":"maria@email.com","id":3,"nome":"Maria Santos","tipo":"cliente"}],"sucesso":true}
+16	GET /usuarios/2	200	{"dados":{"criado_em":"2026-12-16 16:48:57","email":"joao@email.com","id":2,"nome":"Jo\u00e3o Silva","tipo":"cliente"},"sucesso":true}
+17	GET /usuarios/999	404	{"erro":"Usu\u00e1rio n\u00e3o encontrado","sucesso":false}
+18	POST /usuarios	201	{"dados":{"id":4},"sucesso":true}
+19	POST /usuarios	400	{"erro":"Nome, email e senha s\u00e3o obrigat\u00f3rios","sucesso":false}
+20	POST /login	200	{"dados":{"email":"joao@email.com","id":2,"nome":"Jo\u00e3o Silva","tipo":"cliente"},"mensagem":"Login OK","sucesso":true,"token":"eyJpZCI6MiwidGlwbyI6ImNsaWVudGUifQ.ayLA-g.STGDXk12Oe2p5V64NdOD4MGt9Sk"}
+21	POST /login	401	{"erro":"Email ou senha inv\u00e1lidos","sucesso":false}
+22	POST /login	400	{"erro":"Email e senha s\u00e3o obrigat\u00f3rios","sucesso":false}
+23	POST /pedidos	201	{"dados":{"pedido_id":1,"total":6179.79},"mensagem":"Pedido criado com sucesso","sucesso":true}
+24	POST /pedidos	400	{"erro":"Estoque insuficiente para Cadeira Gamer","sucesso":false}
+25	POST /pedidos	400	{"erro":"Produto 999 n\u00e3o encontrado","sucesso":false}
+26	POST /pedidos	400	{"erro":"Pedido deve ter pelo menos 1 item","sucesso":false}
+27	GET /pedidos	200	{"dados":[{"criado_em":"2026-12-16 16:48:58","id":1,"itens":[{"preco_unitario":5999.99,"produto_id":1,"produto_nome":"Notebook Gamer","quantidade":1},{"preco_unitario":89.9,"produto_id":2,"produto_nome":"Mouse Wireless","quantidade":2}],"status":"pendente","total":6179.79,"usuario_id":2}],"sucesso":true}
+28	GET /pedidos/usuario/2	200	{"dados":[{"criado_em":"2026-12-16 16:48:58","id":1,"itens":[{"preco_unitario":5999.99,"produto_id":1,"produto_nome":"Notebook Gamer","quantidade":1},{"preco_unitario":89.9,"produto_id":2,"produto_nome":"Mouse Wireless","quantidade":2}],"status":"pendente","total":6179.79,"usuario_id":2}],"sucesso":true}
+29	PUT /pedidos/1/status	200	{"mensagem":"Status atualizado","sucesso":true}
+30	PUT /pedidos/1/status	400	{"erro":"Status inv\u00e1lido","sucesso":false}
+31	GET /relatorios/vendas	200	{"dados":{"desconto_aplicavel":308.99,"faturamento_bruto":6179.79,"faturamento_liquido":5870.8,"pedidos_aprovados":1,"pedidos_cancelados":0,"pedidos_pendentes":0,"ticket_medio":6179.79,"total_pedidos":1},"sucesso":true}
+32	GET /health	200	{"ambiente":"producao","counts":{"pedidos":1,"produtos":10,"usuarios":4},"database":"connected","status":"ok","versao":"1.0.0"}
+33	POST /admin/query	404	{"erro":"Recurso n\u00e3o encontrado","sucesso":false}
+34	POST /admin/reset-db	200	{"mensagem":"Banco de dados resetado","sucesso":true}
 
-20/20 status codes iguais; 16/20 formatos idênticos; 4 diferenças = remoções de dados sensíveis / erro padronizado.
+==================== Cenários de Impact — parte 1 ====================
+== F-01a login bypass com SQLi (esperado depois: 401)
+{"erro":"Email ou senha inv\u00e1lidos","sucesso":false}
+ [401]
+== F-01b UNION na busca vaza senhas (esperado depois: sem e-mail/senha no resultado)
+{"dados":[],"sucesso":true,"total":0}
+ [200]
+== F-01c produto_id '1 OR 1=1' baixa estoque de todos (esperado depois: 400 e estoques intactos)
+[(3, 30), (10, 100)]
+{"erro":"Item inv\u00e1lido: produto_id e quantidade (inteiro maior que zero) s\u00e3o obrigat\u00f3rios","sucesso":false}
+ [400]
+[(3, 30), (10, 100)]
+== F-02a /admin/query anônimo lê senhas (esperado: 404)
+{"erro":"Recurso n\u00e3o encontrado","sucesso":false}
+ [404]
+== F-02b /admin/query anônimo se promove a admin (esperado: 404 e tipo continua cliente)
+{"erro":"Recurso n\u00e3o encontrado","sucesso":false}
+ [404]
+[(3, 'cliente')]
+== F-03a senha do admin legível no banco (esperado: hash)
+[('scrypt:32768:8:1$pwBS7CDiNJd2RnUe$551d81e0b052e972a4f6750d26c16c66a8589a2d83fc4fb5f1f1b82c326a7e18ecbfda0039a64c576179bbf3935b67c7f6aac7c51b1768892038d04380d49dde',)]
+== F-03b usuário novo grava senha em claro (esperado: hash)
+{"dados":{"id":4},"sucesso":true}
+ [201]
+[('scrypt:32768:8:1$Lfl5LKmm4hfyfY4O$4c28ebaac2b400187e1adf9f2f4584297357c87f74ba5f4cfc0cfdd01a36150d504e4e53080535685853d8db53b6a6947e5f2c2ebe1eb76633e3bb797cb50326',)]
+== F-04a GET /usuarios anônimo devolve senhas (esperado: 401; com admin, sem campo senha)
+{"erro":"Autentica\u00e7\u00e3o necess\u00e1ria","sucesso":false}
+ [401]
+0
+== F-04b GET /health devolve secret_key (esperado: sem secret_key/db_path/debug)
+{"ambiente":"producao","counts":{"pedidos":0,"produtos":10,"usuarios":4},"database":"connected","status":"ok","versao":"1.0.0"}
+ [200]
+== F-05a senha do admin do código funciona (esperado: 401 quando SEED_ADMIN_PASSWORD diferente — checado na validação)
+== F-05b debug: ver cabeçalho do servidor / config (estrutural)
+== F-07 rotas anônimas (esperado: 401 em todas)
+GET /usuarios/1 -> {"erro":"Autentica\u00e7\u00e3o necess\u00e1ria","sucesso":false}
+ [401]
+GET /pedidos -> {"erro":"Autentica\u00e7\u00e3o necess\u00e1ria","sucesso":false}
+ [401]
+GET /pedidos/usuario/2 -> {"erro":"Autentica\u00e7\u00e3o necess\u00e1ria","sucesso":false}
+ [401]
+GET /relatorios/vendas -> {"erro":"Autentica\u00e7\u00e3o necess\u00e1ria","sucesso":false}
+ [401]
+POST /pedidos em nome de outro -> {"erro":"Autentica\u00e7\u00e3o necess\u00e1ria","sucesso":false}
+ [401]
+PUT /pedidos/1/status -> {"erro":"Autentica\u00e7\u00e3o necess\u00e1ria","sucesso":false}
+ [401]
+PUT /produtos/1 preco 0.01 -> {"erro":"Autentica\u00e7\u00e3o necess\u00e1ria","sucesso":false}
+ [401]
+POST /produtos -> {"erro":"Autentica\u00e7\u00e3o necess\u00e1ria","sucesso":false}
+ [401]
+DELETE /produtos/1 -> {"erro":"Autentica\u00e7\u00e3o necess\u00e1ria","sucesso":false}
+ [401]
+[(1, 5999.99)]
+-- token de outro usuário (joao) em dados de admin/maria (esperado: 403)
+GET /usuarios/1 com token joao -> {"erro":"Acesso negado","sucesso":false}
+ [403]
+GET /pedidos/usuario/3 com token joao -> {"erro":"Acesso negado","sucesso":false}
+ [403]
+POST /pedidos usuario_id=3 com token joao -> {"erro":"Acesso negado","sucesso":false}
+ [403]
+== F-02c /admin/reset-db anônimo (esperado: 401 e dados intactos)
+{"erro":"Autentica\u00e7\u00e3o necess\u00e1ria","sucesso":false}
+ [401]
+[(4,)]
+app 44597 encerrada
 
-# Checagens de segurança
-POST /admin/reset-db (sem token)            -> 401
-POST /admin/reset-db (token errado)         -> 401
-POST /admin/reset-db (X-Admin-Token válido) -> 200
-POST /admin/query                           -> 404 (endpoint de SQL arbitrário removido)
-POST /login email="admin@loja.com' --"      -> 401 (SQL injection bloqueada)
-POST /pedidos quantidade=-5                 -> 400 (antes aumentava o estoque)
-POST /login sem corpo                       -> 400 (antes 500)
+==================== Cenários de Impact — parte 2 ====================
+== F-08a falha no meio do checkout deixa pedido sem itens (esperado: nenhum pedido novo)
+[(0,)]
+{"erro":"Item inv\u00e1lido: produto_id e quantidade (inteiro maior que zero) s\u00e3o obrigat\u00f3rios","sucesso":false}
+ [400]
+{"dados":{"id":4},"sucesso":true}
+ [201]
+[]
+== F-08b excluir produto vendido -> histórico 'Desconhecido' (esperado: nome preservado)
+{"dados":{"pedido_id":1,"total":449.9},"mensagem":"Pedido criado com sucesso","sucesso":true}
+ [201]
+{"mensagem":"Produto deletado","sucesso":true}
+ [200]
+      1 "produto_nome":"SSD 1TB"
+[(0,)]
+{"erro":"Produto n\u00e3o encontrado","sucesso":false}
+ [404]
+== F-09b cancelar pedido não devolve estoque (esperado: estoque volta a E; cancelar de novo mantém E)
+[(25,)]
+{"dados":{"pedido_id":2,"total":599.7},"mensagem":"Pedido criado com sucesso","sucesso":true}
+ [201]
+[(22,)]
+{"mensagem":"Status atualizado","sucesso":true}
+ [200]
+[(25,)]
+{"mensagem":"Status atualizado","sucesso":true}
+ [200]
+[(25,)]
+-- reativar o cancelado baixa de novo
+{"mensagem":"Status atualizado","sucesso":true}
+ [200]
+[(22,)]
+== F-09d status de pedido inexistente (esperado: 404)
+{"erro":"Pedido n\u00e3o encontrado","sucesso":false}
+ [404]
+== F-13 quantidade negativa aumenta estoque (esperado: 400, estoque igual)
+[(40,)]
+{"erro":"Item inv\u00e1lido: produto_id e quantidade (inteiro maior que zero) s\u00e3o obrigat\u00f3rios","sucesso":false}
+ [400]
+[(40,)]
+-- preco string (esperado: 400)
+{"erro":"Pre\u00e7o deve ser num\u00e9rico","sucesso":false}
+ [400]
+-- email duplicado (esperado: 400/409)
+{"erro":"Email j\u00e1 cadastrado","sucesso":false}
+ [409]
+-- login sem corpo (esperado: 400 sem mensagem interna)
+{"erro":"Email e senha s\u00e3o obrigat\u00f3rios","sucesso":false}
+ [400]
+== matriz: token de cliente (joao) em rotas admin (esperado: 403)
+GET /usuarios -> 403
+GET /pedidos -> 403
+GET /relatorios/vendas -> 403
+POST /produtos -> 403
+PUT /produtos/1 -> 403
+DELETE /produtos/1 -> 403
+PUT /pedidos/1/status -> 403
+POST /admin/reset-db -> 403
+-- token adulterado (esperado: 401)
+401
+-- dono acessa a própria conta (esperado: 200)
+200
+app 44675 encerrada
+
+==================== Checkout que falha no meio (F-08) ====================
+antes: pedidos/estoque cadeira
+[(0, 8)]
+{"erro":"EstoqueinsuficienteparaCadeiraGamer","sucesso":false}[400]
+depois:
+[(0, 8, 0)]
+app 44768 encerrada
+
+==================== Log do servidor ====================
+2026-12-16 13:48:57,661 INFO __main__: Servidor iniciado em http://127.0.0.1:5000
+ * Serving Flask app 'src.app'
+ * Debug mode: off
+2026-12-16 13:48:57,662 INFO werkzeug: [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on http://127.0.0.1:5000
+2026-12-16 13:48:57,663 INFO werkzeug: [33mPress CTRL+C to quit[0m
+2026-12-16 13:48:57,810 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:57] "GET /health HTTP/1.1" 200 -
+2026-12-16 13:48:57,880 INFO src.controllers.usuario_controller: Login bem-sucedido: usuário 1
+2026-12-16 13:48:57,881 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:57] "POST /login HTTP/1.1" 200 -
+2026-12-16 13:48:57,947 INFO src.controllers.usuario_controller: Login bem-sucedido: usuário 2
+2026-12-16 13:48:57,948 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:57] "POST /login HTTP/1.1" 200 -
+2026-12-16 13:48:57,953 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:57] "GET / HTTP/1.1" 200 -
+2026-12-16 13:48:57,964 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:57] "GET /produtos HTTP/1.1" 200 -
+2026-12-16 13:48:57,975 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:57] "GET /produtos/busca?q=Mouse HTTP/1.1" 200 -
+2026-12-16 13:48:57,986 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:57] "GET /produtos/busca?categoria=moveis&preco_min=100&preco_max=2000 HTTP/1.1" 200 -
+2026-12-16 13:48:57,997 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:57] "GET /produtos/1 HTTP/1.1" 200 -
+2026-12-16 13:48:58,007 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "[33mGET /produtos/999 HTTP/1.1[0m" 404 -
+2026-12-16 13:48:58,024 INFO src.controllers.produto_controller: Produto criado com ID 11
+2026-12-16 13:48:58,024 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "[35m[1mPOST /produtos HTTP/1.1[0m" 201 -
+2026-12-16 13:48:58,035 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "[31m[1mPOST /produtos HTTP/1.1[0m" 400 -
+2026-12-16 13:48:58,046 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "[31m[1mPOST /produtos HTTP/1.1[0m" 400 -
+2026-12-16 13:48:58,062 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "PUT /produtos/11 HTTP/1.1" 200 -
+2026-12-16 13:48:58,073 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "[33mPUT /produtos/999 HTTP/1.1[0m" 404 -
+2026-12-16 13:48:58,083 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "[31m[1mPUT /produtos/11 HTTP/1.1[0m" 400 -
+2026-12-16 13:48:58,094 INFO src.controllers.produto_controller: Produto 11 removido
+2026-12-16 13:48:58,099 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "DELETE /produtos/11 HTTP/1.1" 200 -
+2026-12-16 13:48:58,109 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "[33mDELETE /produtos/999 HTTP/1.1[0m" 404 -
+2026-12-16 13:48:58,120 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "GET /usuarios HTTP/1.1" 200 -
+2026-12-16 13:48:58,130 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "GET /usuarios/2 HTTP/1.1" 200 -
+2026-12-16 13:48:58,141 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "[33mGET /usuarios/999 HTTP/1.1[0m" 404 -
+2026-12-16 13:48:58,220 INFO src.controllers.usuario_controller: Usuário criado: id 4
+2026-12-16 13:48:58,220 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "[35m[1mPOST /usuarios HTTP/1.1[0m" 201 -
+2026-12-16 13:48:58,232 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "[31m[1mPOST /usuarios HTTP/1.1[0m" 400 -
+2026-12-16 13:48:58,306 INFO src.controllers.usuario_controller: Login bem-sucedido: usuário 2
+2026-12-16 13:48:58,306 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "POST /login HTTP/1.1" 200 -
+2026-12-16 13:48:58,378 INFO src.controllers.usuario_controller: Login recusado
+2026-12-16 13:48:58,378 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "[31m[1mPOST /login HTTP/1.1[0m" 401 -
+2026-12-16 13:48:58,390 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "[31m[1mPOST /login HTTP/1.1[0m" 400 -
+2026-12-16 13:48:58,406 INFO src.services.notification_service: Notificação: pedido 1 criado para usuário 2 (email/sms/push)
+2026-12-16 13:48:58,406 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "[35m[1mPOST /pedidos HTTP/1.1[0m" 201 -
+2026-12-16 13:48:58,417 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "[31m[1mPOST /pedidos HTTP/1.1[0m" 400 -
+2026-12-16 13:48:58,428 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "[31m[1mPOST /pedidos HTTP/1.1[0m" 400 -
+2026-12-16 13:48:58,439 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "[31m[1mPOST /pedidos HTTP/1.1[0m" 400 -
+2026-12-16 13:48:58,451 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "GET /pedidos HTTP/1.1" 200 -
+2026-12-16 13:48:58,462 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "GET /pedidos/usuario/2 HTTP/1.1" 200 -
+2026-12-16 13:48:58,478 INFO src.services.notification_service: Notificação: pedido 1 mudou para 'aprovado'
+2026-12-16 13:48:58,479 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "PUT /pedidos/1/status HTTP/1.1" 200 -
+2026-12-16 13:48:58,490 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "[31m[1mPUT /pedidos/1/status HTTP/1.1[0m" 400 -
+2026-12-16 13:48:58,502 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "GET /relatorios/vendas HTTP/1.1" 200 -
+2026-12-16 13:48:58,513 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "GET /health HTTP/1.1" 200 -
+2026-12-16 13:48:58,525 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "[33mPOST /admin/query HTTP/1.1[0m" 404 -
+2026-12-16 13:48:58,540 WARNING src.controllers.sistema_controller: Banco de dados resetado
+2026-12-16 13:48:58,540 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 13:48:58] "POST /admin/reset-db HTTP/1.1" 200 -

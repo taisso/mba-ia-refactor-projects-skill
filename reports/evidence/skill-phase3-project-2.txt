@@ -1,0 +1,90 @@
+# Projeto 2 — saída final da Fase 3, como a skill gerou
+
+================================
+PHASE 3: REFACTORING COMPLETE
+================================
+## New Project Structure
+src/
+├── app.js                      # entry (npm start): config + banco + seed + listen
+├── server.js                   # createApp(deps): composition root
+├── errors.js
+├── config/{index,constants}.js
+├── database/{connection,schema}.js
+├── models/{user,course,enrollment,payment,auditLog,report}Model.js
+├── controllers/{checkout,report,user}Controller.js, validators.js
+├── services/{password,payment}Service.js
+├── routes/{checkout,admin,user}Routes.js
+├── middlewares/{auth,errorHandler}.js
+└── utils/{asyncHandler,logger}.js
+(+ .env.example; AppManager.js e utils.js removidos)
+
+## Findings addressed
+✓ F-01a GET /api/admin/financial-report → requireAdmin (Bearer ADMIN_TOKEN, timingSafeEqual) — routes/adminRoutes.js
+✓ F-01b DELETE /api/users/:id → requireAdmin — routes/userRoutes.js
+✓ F-01c ADMIN_TOKEN via env; sem ele, valor aleatório + aviso no log — config/index.js
+✓ F-02a Segredos via env, sem defaults secretos; dbUser/dbPass/smtpUser removidos — config/index.js
+✓ F-02b .env.example criado
+✓ F-02c Senha do seed via SEED_USER_PASSWORD (senão aleatória), gravada com hash — database/schema.js
+✓ F-03  Log só com os 4 últimos dígitos do cartão, sem chave — services/paymentService.js
+✓ F-04a scrypt + salt + timingSafeEqual — services/passwordService.js
+✓ F-04b Seed com hash
+✓ F-04c pwd obrigatório para conta nova (sem default "123456")
+✓ F-05a AppManager decomposto em config/database/models/controllers/services/routes/middlewares
+✓ F-05b AppManager.js e utils.js removidos
+✓ F-06  E-mail existente exige pwd que confira com o hash, senão 401 — checkoutController.resolveBuyer
+✓ F-07a payments → enrollments → users numa única transação — userController.deleteUser
+✓ F-07b 404 para id inexistente
+✓ F-07c Erro no DELETE → rollback + 500 (sem falso sucesso)
+✓ F-07d Mensagem de sucesso honesta
+✓ F-08a usuário + matrícula + pagamento + audit numa única transação (fila serializada) — database/connection.js
+✓ F-08b Pagamento decidido antes de qualquer escrita
+✓ F-08c Falha no audit log → rollback do checkout inteiro
+✓ F-08d async/await; fim do callback hell e dos contadores manuais
+✓ F-09a checkout/report controllers com o fluxo de negócio; rotas só fazem binding HTTP
+✓ F-09b Decisão de pagamento em paymentService
+✓ F-10a globalCache/totalRevenue/logAndCache removidos
+✓ F-10b Banco e serviços injetados via createApp(deps)
+✓ F-11  Relatório com uma única query LEFT JOIN — models/reportModel.js
+✓ F-12  Classes de erro + error handler central (+ JSON malformado → 400)
+✓ F-13  Validadores de checkout (tipos, e-mail, c_id, card) e de :id
+✓ F-14  Helpers com Promises; sem `self = this`
+✓ F-15  Montagem do relatório numa função única (buildFinancialReport)
+✓ F-16  PAYMENT_STATUS, APPROVED_CARD_PREFIX, DEFAULT_PORT em config/constants.js
+✓ F-17  Logger com níveis (LOG_LEVEL) — utils/logger.js
+✓ F-18  Nomes descritivos internamente (contrato usr/eml/pwd/c_id/card mantido); código morto removido
+
+## Impact verification (CRITICAL/HIGH)
+✓ F-01 → GET relatório anônimo → antes: 200 com alunos e valores → depois: 401
+✓ F-01 → DELETE /api/users/2 anônimo → antes: 200 → depois: 401
+✓ F-02 → grep de segredos (pk_live, senha_super…) → antes: encontrados → depois: nenhum
+✓ F-02 → seed aceita senha "123" → antes: gravada em claro → depois: sem env, "123" recusada (401)
+✓ F-03 → log do checkout → antes: PAN completo + pk_live → depois: "final 4444", 0 ocorrências
+✓ F-04 → mesma senha em 2 contas → antes: c2c2c2c2c2 = c2c2c2c2c2 → depois: hashes distintos com salt
+✓ F-04 → senha do seed no banco → antes: "123" → depois: salt:hash scrypt
+✓ F-04 → checkout sem pwd → antes: 200 + senha "MTMT…" (= 123456) → depois: 400, conta não criada
+✓ F-05 → estrutura → antes: AppManager.js:1-141 faz tudo → depois: 26 arquivos em camadas
+✓ F-06 → checkout com e-mail do Leonan e senha errada → antes: 200 → depois: 401 (senha certa: 200)
+✓ F-07 → DELETE user 1 → antes: 1 matrícula + 1 pagamento órfãos → depois: 0 / 0
+✓ F-07 → DELETE /api/users/999 → antes: 200 → depois: 404
+✓ F-07 → DELETE que falha (trigger) → antes: 200 → depois: 500, usuário e matrículas intactos
+✓ F-08 → INSERT em payments falha → antes: matrícula sem pagamento (+1) → depois: 500, delta 0
+✓ F-08 → e-mail novo + cartão recusado → antes: conta criada → depois: 0 contas
+✓ F-08 → audit_logs falha → antes: 200, checkout sem auditoria → depois: 500 + rollback
+✓ F-09 → grep de regra/SQL em routes/ → antes: AppManager.js:46,89-122 → depois: nenhum
+✓ F-10 → grep de globais → antes: utils.js:9-10 → depois: nenhum; banco aberto só pelo composition root
+
+## Contract changes (intentional)
+- GET /api/admin/financial-report e DELETE /api/users/:id exigem `Authorization: Bearer <ADMIN_TOKEN>` (sem ele: 401 "Unauthorized")
+- POST /api/checkout com e-mail já cadastrado exige a senha da conta (401 "Credenciais inválidas")
+- POST /api/checkout com e-mail novo sem pwd → 400; card fora do formato 12-19 dígitos, e-mail inválido ou c_id inválido → 400
+- Senha do usuário do seed agora vem de SEED_USER_PASSWORD (antes era "123" fixa)
+- DELETE /api/users/:id: mensagem "Usuário e dados associados (matrículas e pagamentos) deletados."; 404 para id inexistente; 400 para id inválido
+- Erros 500 respondem "Erro interno" (antes "Erro DB", "Erro Matrícula"…); JSON malformado → 400 "Bad Request"
+- O relatório depois de um DELETE não lista mais alunos "Unknown" (os dependentes são apagados junto)
+
+## Validation
+  ✓ Application boots without errors (npm start)
+  ✓ All endpoints respond correctly (8/8 match baseline; com token de admin e SEED_USER_PASSWORD=123)
+  ✓ Impact of every CRITICAL/HIGH no longer reproduces (18/18 scenarios)
+  ✓ No CRITICAL/HIGH anti-patterns remaining
+================================

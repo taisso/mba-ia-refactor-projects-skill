@@ -1,6 +1,62 @@
-POST /api/checkout                            -> 200 | {"msg":"Sucesso","enrollment_id":2}
-POST /api/checkout                            -> 400 | Pagamento recusado
-POST /api/checkout                            -> 400 | Bad Request
-POST /api/checkout                            -> 404 | Curso não encontrado
-GET /api/admin/financial-report              -> 200 | [{"course":"Clean Architecture","revenue":997,"students":[{"student":"Leonan","paid":997}]},{"course":"Docker","revenue":497,"students":[{"student":"Guilherme",
-DELETE /api/users/1                             -> 200 | Usuário deletado, mas as matrículas e pagamentos ficaram sujos no banco.
+# Projeto 2 — baseline (código legado, commit 6d1ce62), gerado na Fase 3 da skill
+
+==================== Requests do inventário ====================
+### checkout_ok
+{"msg":"Sucesso","enrollment_id":2}
+200
+### checkout_denied
+Pagamento recusado
+400
+### checkout_missing
+Bad Request
+400
+### checkout_course404
+Curso não encontrado
+404
+### checkout_existing_ok
+{"msg":"Sucesso","enrollment_id":3}
+200
+### report
+[{"course":"Clean Architecture","revenue":997,"students":[{"student":"Leonan","paid":997}]},{"course":"Docker","revenue":994,"students":[{"student":"Guilherme","paid":497},{"student":"Leonan","paid":497}]}]
+200
+### delete_user1
+Usuário deletado, mas as matrículas e pagamentos ficaram sujos no banco.
+200
+### report_after_delete
+[{"course":"Clean Architecture","revenue":997,"students":[{"student":"Unknown","paid":997}]},{"course":"Docker","revenue":994,"students":[{"student":"Unknown","paid":497},{"student":"Guilherme","paid":497}]}]
+200
+
+==================== Cenários de Impact (harness sobre o banco) ====================
+F-02/F-04b seed pass: 123
+F-04a hashes same pwd: [ 'c2c2c2c2c2', 'c2c2c2c2c2' ]
+F-04c no pwd: 200 {"msg":"Sucesso","enrollment_id":4} MTMTMTMTMT
+F-08b denied card: 400 Pagamento recusado users with email: 1
+F-08a payment insert fails: 500 Erro Pagamento enrollments delta: 1 orphan enrollments (no payment): 1
+F-08c audit fails: 200 {"msg":"Sucesso","enrollment_id":6} enrollments delta: 1
+F-07a delete user1: 200 Usuário deletado, mas as matrículas e pagamentos ficaram sujos no banco. enrollments u1: 1 payments u1: 1
+F-07c delete fails: 200 Usuário deletado, mas as matrículas e pagamentos ficaram sujos no banco. user still exists: true
+
+==================== Log do servidor ====================
+
+> desafio-arquitetura-ia-boilerplate@1.0.0 start
+> node src/app.js
+
+Frankenstein LMS rodando na porta 3000...
+Processando cartão 4111222233334444 na chave pk_live_1234567890abcdef
+[LOG] Salvando no cache: last_checkout_2
+Processando cartão 5111222233334444 na chave pk_live_1234567890abcdef
+Processando cartão 4111222233334444 na chave pk_live_1234567890abcdef
+[LOG] Salvando no cache: last_checkout_1
+Processando cartão 4111222233334444 na chave pk_live_1234567890abcdef
+[LOG] Salvando no cache: last_checkout_4
+Processando cartão 4111 na chave pk_live_1234567890abcdef
+/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/ecommerce-api-legacy/src/AppManager.js:46
+                        let status = cc.startsWith("4") ? "PAID" : "DENIED";
+                                        ^
+
+TypeError: cc.startsWith is not a function
+    at processPaymentAndEnroll (/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/ecommerce-api-legacy/src/AppManager.js:46:41)
+    at Statement.<anonymous> (/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/ecommerce-api-legacy/src/AppManager.js:71:29)
+    at Statement.replacement (/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/ecommerce-api-legacy/node_modules/sqlite3/lib/trace.js:25:27)
+
+Node.js v26.15.0

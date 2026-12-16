@@ -1,52 +1,60 @@
-# Projeto 2 — validação pós-refatoração (2ª execução da skill, 2026-12-15)
-# Boot: `npm start` (node src/server.js) com ADMIN_TOKEN e PAYMENT_GATEWAY_KEY via ambiente, sem erros.
-# Original (commit 47be9fd) e refatorado executados em sequência na porta 3000 (o original fixa a porta),
-# mesmos requests; o refatorado recebe X-Admin-Token válido. Linhas 1-6 = baseline; 7-9 = checagens extras do delete.
+# Projeto 2 — depois da refatoração (mesmos requests e cenários; ADMIN_TOKEN e SEED_USER_PASSWORD=123 definidos)
 
-OK   1. checkout ok
-     original  : 200 {"msg":"Sucesso","enrollment_id":2}
-OK   2. checkout recusado
-     original  : 400 Pagamento recusado
-OK   3. checkout faltando
-     original  : 400 Bad Request
-OK   4. checkout curso 404
-     original  : 404 Curso não encontrado
-OK   5. financial-report
-     original  : 200 [{"course":"Clean Architecture","revenue":997,"students":[{"student":"Leonan","paid":997}]},{"course":"Docker","revenue":497,"students":[{"student":"Guilherme","paid":497
-DIFF 6. delete user 1
-     original  : 200 Usuário deletado, mas as matrículas e pagamentos ficaram sujos no banco.
-     refatorado: 200 Usuário deletado, junto com suas matrículas e pagamentos.
-DIFF 7. report pos-delete
-     original  : 200 [{"course":"Clean Architecture","revenue":997,"students":[{"student":"Unknown","paid":997}]},{"course":"Docker","revenue":497,"students":[{"student":"Guilherme","paid":49
-     refatorado: 200 [{"course":"Clean Architecture","revenue":0,"students":[]},{"course":"Docker","revenue":497,"students":[{"student":"Guilherme","paid":497}]}]
-DIFF 8. delete user 1 again
-     original  : 200 Usuário deletado, mas as matrículas e pagamentos ficaram sujos no banco.
-     refatorado: 404 Usuário não encontrado
-DIFF 9. delete user 999
-     original  : 200 Usuário deletado, mas as matrículas e pagamentos ficaram sujos no banco.
-     refatorado: 404 Usuário não encontrado
+==================== Requests do inventário ====================
+### checkout_ok
+{"msg":"Sucesso","enrollment_id":2}
+200
+### checkout_denied
+Pagamento recusado
+400
+### checkout_missing
+Bad Request
+400
+### checkout_course404
+Curso não encontrado
+404
+### checkout_existing_ok
+{"msg":"Sucesso","enrollment_id":3}
+200
+### report
+[{"course":"Clean Architecture","revenue":997,"students":[{"student":"Leonan","paid":997}]},{"course":"Docker","revenue":994,"students":[{"student":"Guilherme","paid":497},{"student":"Leonan","paid":497}]}]
+200
+### delete_user1
+Usuário e dados associados (matrículas e pagamentos) deletados.
+200
+### report_after_delete
+[{"course":"Clean Architecture","revenue":0,"students":[]},{"course":"Docker","revenue":497,"students":[{"student":"Guilherme","paid":497}]}]
+200
 
-Baseline: 6/6 status iguais; 5/6 corpos idênticos (relatório financeiro byte a byte igual).
-Diferença intencional: mensagem do DELETE (o original admitia deixar matrículas/pagamentos órfãos).
-Após o DELETE, o original lista um aluno 'Unknown' com receita do usuário apagado; o refatorado não.
-DELETE de usuário inexistente: 200 -> 404.
+==================== Cenários de Impact (harness sobre o banco) ====================
+F-02 boot without env warnings: [
+  'ADMIN_TOKEN não definida; usando valor aleatório temporário.',
+  'SEED_USER_PASSWORD não definida; usando valor aleatório temporário.'
+]
+F-02 seed pwd 123 rejected: 401 Credenciais inválidas
+F-04b seed pass stored: 5b019af7389a9e60e2fcc710768afeae:5fbff76...
+F-06 leonan wrong pwd: 401 Credenciais inválidas | right pwd: 200 {"msg":"Sucesso","enrollment_id":2}
+F-04a same pwd -> distinct hashes: true [ '3fbd2d2c3f75', 'f0f7bd586cd1' ]
+F-04c no pwd: 400 Senha obrigatória para criar a conta created: 0
+F-08b denied card: 400 Pagamento recusado users with email: 0
+F-08a payment insert fails: 500 Erro interno enrollments delta: 0 users delta: 0 orphan enrollments: 0
+F-08c audit fails: 500 Erro interno enrollments delta: 0 payments without audit -> rolled back
+F-07a before: enr u1 2
+F-07a delete user1: 200 Usuário e dados associados (matrículas e pagamentos) deletados. users: 0 enrollments u1: 0 orphan payments: 0
+F-07c delete fails: 500 Erro interno user still exists: true enrollments kept (rollback): true
+concurrent checkouts: 200,200,200,200,200
 
-# Checagens de segurança
-DELETE /api/users/2 (sem token)                -> 401
-GET /api/admin/financial-report (token errado) -> 401
-DELETE /api/users/abc                          -> 400
+==================== Log do servidor ====================
 
-# Integridade da exclusão (F-06b) — banco em arquivo após os requests acima
-  disk users id=1: 0
-  disk enrollments user_id=1: 0
-  disk payments orfaos: 0
-  disk enrollments orfaos: 0
-  deleteUser lançou: falha simulada
-  rollback [users,enrollments,payments] antes [ 1, 1, 1 ] depois [ 1, 1, 1 ] OK
-  delete real após falha: Usuário deletado, junto com suas matrículas e pagamentos. [ 0, 0, 0 ]
+> desafio-arquitetura-ia-boilerplate@1.0.0 start
+> node src/app.js
 
-# Log do servidor (antes: "Processando cartão 4111222233334444 na chave pk_live_1234567890abcdef")
-2026-12-15T21:26:19.405Z [INFO] LMS API rodando na porta 3000
-2026-12-15T21:26:21.744Z [INFO] Processando pagamento de 497 no cartão ****4444
-2026-12-15T21:26:21.776Z [INFO] Checkout concluído: matrícula 2 no curso "Docker"
-2026-12-15T21:26:21.783Z [INFO] Processando pagamento de 997 no cartão ****4444
+[2026-12-16T17:17:21.846Z] INFO LMS API rodando na porta 3000
+[2026-12-16T17:17:23.716Z] INFO Processando pagamento de 497 no cartão final 4444
+[2026-12-16T17:17:23.717Z] INFO Checkout concluído: curso 2, usuário 2, matrícula 2
+[2026-12-16T17:17:23.755Z] INFO Processando pagamento de 997 no cartão final 4444
+[2026-12-16T17:17:23.802Z] INFO Processando pagamento de 497 no cartão final 4444
+[2026-12-16T17:17:23.803Z] INFO Checkout concluído: curso 2, usuário 1, matrícula 3
+[2026-12-16T17:17:23.815Z] INFO Usuário 1 removido com matrículas e pagamentos
+[2026-12-16T17:17:32.847Z] INFO Processando pagamento de 997 no cartão final 4444
+[2026-12-16T17:17:32.848Z] INFO Checkout concluído: curso 1, usuário 2, matrícula 3

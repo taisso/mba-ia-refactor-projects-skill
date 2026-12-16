@@ -2,136 +2,156 @@
 ARCHITECTURE AUDIT REPORT
 ================================
 Project: ecommerce-api-legacy
-Stack:   JavaScript (Node.js) + Express ^4.18.2
-Domain:  LMS com checkout de cursos (usuários, cursos, matrículas, pagamentos, audit logs)
+Stack:   JavaScript (Node.js v26) + Express ^4.18.2 (4.22.1 instalado)
+Domain:  LMS com checkout de cursos (usuários, cursos, matrículas, pagamentos, logs de auditoria)
 Database: SQLite em memória (`:memory:`) via sqlite3 cru (API de callbacks)
 Files:   3 analyzed | ~180 lines of code
-Architecture: Monolito sem camadas — `src/AppManager.js` cria conexão, schema, seed e registra todas as rotas com SQL e regras inline
-Date:    2026-12-15
+Architecture: Monolito sem camadas — `AppManager.js` cria conexão, schema, seed e registra todas as rotas com SQL e regra de negócio inline
+Date:    2026-12-16
 
 ## Summary
-CRITICAL: 5 | HIGH: 3 | MEDIUM: 4 | LOW: 3
+CRITICAL: 5 | HIGH: 5 | MEDIUM: 5 | LOW: 3
 
 | Severity | Count | Findings |
 |---|---|---|
 | CRITICAL | 5 | F-01, F-02, F-03, F-04, F-05 |
-| HIGH | 3 | F-06, F-07, F-08 |
-| MEDIUM | 4 | F-09, F-10, F-11, F-12 |
-| LOW | 3 | F-13, F-14, F-15 |
+| HIGH | 5 | F-06, F-07, F-08, F-09, F-10 |
+| MEDIUM | 5 | F-11, F-12, F-13, F-14, F-15 |
+| LOW | 3 | F-16, F-17, F-18 |
 
 ## Findings
 
-### F-01 [CRITICAL] Credenciais e chave de gateway de pagamento hardcoded
+### F-01 [CRITICAL] Relatório financeiro e exclusão de usuários sem autenticação
+- **Anti-pattern:** AP-06 Endpoint perigoso sem autenticação
+- **File:** src/AppManager.js:80,131-136
+- **Description:** `app.get('/api/admin/financial-report', ...)` e `app.delete('/api/users/:id', ...)` não verificam identidade nem perfil. O relatório devolve receita por curso e o nome de cada aluno com o valor pago; a exclusão apaga qualquer usuário pelo id da URL.
+- **Impact:** cliente anônimo envia `GET /api/admin/financial-report` e recebe 200 com a receita e a lista nominal de alunos/valores pagos; cliente anônimo envia `DELETE /api/users/1` e apaga a conta do usuário 1 (200).
+- **Recommendation:** Introduzir autenticação por token e um middleware de autorização (Playbook P-06). Matriz de acesso: `GET /api/admin/financial-report` → admin; `DELETE /api/users/:id` → admin; `POST /api/checkout` → público (é o cadastro implícito + compra; a verificação de identidade de conta existente está em F-06). Como o projeto não tem login, a credencial de admin é um token lido do ambiente (`ADMIN_TOKEN`, enviado como `Authorization: Bearer <token>`), comparado em tempo constante; sem token configurado, gerar um aleatório em runtime e avisar no log.
+
+### F-02 [CRITICAL] Segredos e credenciais hardcoded
 - **Anti-pattern:** AP-02 Credenciais / segredos hardcoded
-- **File:** src/utils.js:2-5
-- **Description:** O objeto `config` contém segredos literais versionados: `dbUser: "admin_master"`, `dbPass: "senha_super_secreta_prod_123"`, `paymentGatewayKey: "pk_live_1234567890abcdef"` (prefixo de chave de produção) e `smtpUser: "no-reply@fullcycle.com.br"`.
-- **Impact:** Qualquer pessoa com acesso ao repositório obtém credenciais de produção do banco e do gateway de pagamento; rotação exige deploy de código.
-- **Recommendation:** Mover toda configuração para `src/config/index.js` lendo de `process.env` (com `.env.example` documentando as variáveis), sem defaults secretos; remover os campos não usados (`dbUser`, `dbPass`, `smtpUser`) (Playbook P-02).
+- **File:** src/utils.js:2-6; src/AppManager.js:18
+- **Description:** `dbPass: "senha_super_secreta_prod_123"`, `paymentGatewayKey: "pk_live_1234567890abcdef"`, `dbUser: "admin_master"`, `smtpUser: "no-reply@fullcycle.com.br"` e `port: 3000` fixos no código; o seed grava o usuário real `leonan@fullcycle.com.br` com senha `'123'`.
+- **Impact:** qualquer pessoa com acesso ao repositório obtém a chave de produção do gateway de pagamento e a senha do banco; a senha do seed `123` dá acesso à conta `leonan@fullcycle.com.br`; trocar credenciais exige alterar código e redeploy.
+- **Recommendation:** Mover segredos e parâmetros para `src/config/index.js` lendo `process.env` sem defaults secretos, criar `.env.example` com chaves vazias, e fazer o seed gravar a senha já com hash (Playbook P-02).
 
-### F-02 [CRITICAL] God Class `AppManager` concentra banco, seed, rotas e regras de negócio
-- **Anti-pattern:** AP-03 God Class / God Module
-- **File:** src/AppManager.js:1-141
-- **Description:** Uma única classe acumula: conexão (`new sqlite3.Database(':memory:')`, linha 7), schema (12-16), seed (18-21), registro das rotas dos três domínios (28, 80, 131), validação de request (35), regra de pagamento (46), hashing de senha (68), queries SQL inline, agregação de relatório (89-123) e serialização das respostas.
-- **Impact:** Impossível testar qualquer regra isoladamente; qualquer mudança em um domínio (checkout, relatório, usuários) toca o mesmo arquivo; alto acoplamento entre HTTP, persistência e negócio.
-- **Recommendation:** Dividir em `config/`, `database/` (connection + schema/seed), `models/` (users, courses, enrollments, payments, auditLogs), `controllers/` (checkout, report, user), `services/` (payment, password), `routes/` e `middlewares/`, deixando `app.js` apenas como composition root (Playbook P-03).
-
-### F-03 [CRITICAL] Hash de senha caseiro (base64 truncado) e senhas fracas/plaintext
-- **Anti-pattern:** AP-04 Armazenamento inseguro de senha
-- **File:** src/utils.js:17-23; src/AppManager.js:18,68
-- **Description:** `badCrypto` repete `Buffer.from(pwd).toString('base64').substring(0, 2)` 10000 vezes e devolve 10 caracteres — é apenas o prefixo base64 da senha repetido, reversível e sem salt. No checkout, ausência de senha vira `badCrypto(p || "123456")` (linha 68). O seed grava senha em texto puro: `VALUES ('Leonan', 'leonan@fullcycle.com.br', '123')` (linha 18).
-- **Impact:** Senhas recuperáveis trivialmente em caso de vazamento; senhas distintas com mesmo prefixo colidem; contas criadas sem senha recebem uma senha padrão conhecida.
-- **Recommendation:** Substituir por `crypto.scrypt` com salt aleatório (formato `salt:hash`) em `services/passwordService.js`; não aplicar senha default (gerar senha aleatória quando ausente) e gravar o seed já com hash (Playbook P-04).
-
-### F-04 [CRITICAL] Número do cartão e chave do gateway escritos no log
+### F-03 [CRITICAL] Número do cartão e chave do gateway gravados em log
 - **Anti-pattern:** AP-05 Exposição de dados sensíveis
 - **File:** src/AppManager.js:45
-- **Description:** `console.log(\`Processando cartão ${cc} na chave ${config.paymentGatewayKey}\`)` registra o PAN completo do cartão e a chave secreta do gateway a cada checkout.
-- **Impact:** Vazamento de dados de cartão (violação PCI-DSS) e da chave de pagamento para qualquer sistema/pessoa com acesso aos logs.
-- **Recommendation:** Remover o log; se necessário, logar apenas os 4 últimos dígitos mascarados e nunca a chave (Playbook P-05).
+- **Description:** `` console.log(`Processando cartão ${cc} na chave ${config.paymentGatewayKey}`) `` escreve o número completo do cartão e a chave `pk_live` no stdout a cada checkout.
+- **Impact:** cliente faz `POST /api/checkout` com `card` e o PAN completo + a chave do gateway aparecem em texto no log do servidor (violação PCI-DSS; qualquer um com acesso aos logs captura cartões e a chave).
+- **Recommendation:** Remover o log de dados sensíveis; no máximo registrar os 4 últimos dígitos mascarados, sem a chave (Playbook P-05).
 
-### F-05 [CRITICAL] Relatório financeiro e exclusão de usuário sem autenticação
-- **Anti-pattern:** AP-06 Endpoint perigoso sem autenticação
-- **File:** src/AppManager.js:80,131
-- **Description:** `app.get('/api/admin/financial-report', ...)` expõe receita e nomes de alunos, e `app.delete('/api/users/:id', ...)` apaga usuários — ambos sem qualquer verificação de identidade ou perfil.
-- **Impact:** Qualquer cliente anônimo lê dados financeiros/pessoais e apaga contas arbitrárias.
-- **Recommendation:** Criar `middlewares/auth.js` (token administrativo via `ADMIN_TOKEN` do ambiente, comparação em tempo constante) e aplicá-lo às duas rotas: (a) `GET /api/admin/financial-report`; (b) `DELETE /api/users/:id` (Playbook P-06).
+### F-04 [CRITICAL] "Hash" caseiro de senha e senha default previsível
+- **Anti-pattern:** AP-04 Armazenamento inseguro de senha
+- **File:** src/utils.js:17-23; src/AppManager.js:18,68
+- **Description:** `badCrypto` concatena `Buffer.from(pwd).toString('base64').substring(0, 2)` 10000 vezes e corta em 10 caracteres — o resultado é só o prefixo base64 da senha repetido, reversível e sem salt; o seed guarda `'123'` em texto puro; sem `pwd`, a conta é criada com a senha `"123456"` (`badCrypto(p || "123456")`).
+- **Impact:** quem lê a tabela `users` recupera o início da senha de cada conta (senhas iguais → hashes iguais; `badCrypto("senhaforte")` = `c2c2c2c2c2`); a senha do seed está em claro; contas criadas sem `pwd` ficam com a senha conhecida `123456`.
+- **Recommendation:** Criar `services/passwordService.js` com `crypto.scrypt` + salt aleatório e comparação com `timingSafeEqual`; aplicar no checkout e no seed; tornar `pwd` obrigatório para criar conta, sem senha default (Playbook P-04).
 
-### F-06 [HIGH] Checkout e exclusão sem transação; callback hell com contadores manuais
+### F-05 [CRITICAL] God Class `AppManager`
+- **Anti-pattern:** AP-03 God Class / God Module
+- **File:** src/AppManager.js:1-141
+- **Description:** A classe abre a conexão (`new sqlite3.Database(':memory:')`, linha 7), cria o schema (12-16), faz o seed (18-21), registra todas as rotas (25-137), valida requests (35), decide pagamento (46), integra com gateway (45), calcula o relatório financeiro (89-122) e exclui usuários (131-136) — domínios de checkout, relatório e usuários no mesmo arquivo.
+- **Impact:** qualquer mudança (nova rota, troca do banco, regra de pagamento) mexe no mesmo arquivo; nenhuma regra é testável sem subir HTTP + banco.
+- **Recommendation:** Decompor em `config/`, `database/` (connection + schema/seed), `models/` por tabela, `controllers/` (checkout, report, user), `services/` (pagamento, senha), `routes/` e `middlewares/` (Playbook P-03).
+
+### F-06 [HIGH] Checkout usa conta existente sem conferir a senha
+- **Anti-pattern:** AP-10 Autenticação falsa ou ausente
+- **File:** src/AppManager.js:40,66-75
+- **Description:** O checkout busca o usuário por `email` (`SELECT id FROM users WHERE email = ?`) e, se existir, `processPaymentAndEnroll(user.id)` sem verificar `pwd`.
+- **Impact:** cliente anônimo envia `POST /api/checkout` com `eml: "leonan@fullcycle.com.br"` e qualquer `pwd` e cria matrícula + pagamento em nome da conta do Leonan (200).
+- **Recommendation:** Matriz de acesso: `POST /api/checkout` → público para e-mail novo (cria a conta); com e-mail já cadastrado → exige `pwd` que confira com o hash da conta, senão 401 (Playbook P-06).
+
+### F-07 [HIGH] Exclusão de usuário deixa matrículas e pagamentos órfãos
+- **Anti-pattern:** AP-09 Operação multi-etapa sem transação
+- **File:** src/AppManager.js:131-136
+- **Description:** `DELETE FROM users WHERE id = ?` sem tratar `enrollments.user_id` (linha 14) e `payments.enrollment_id` (linha 15); o `err` é ignorado e a resposta admite o defeito: `"Usuário deletado, mas as matrículas e pagamentos ficaram sujos no banco."`.
+- **Impact:** admin envia `DELETE /api/users/1` e as matrículas e pagamentos do usuário 1 continuam no banco (relatório passa a listar `student: 'Unknown'` com valor pago); erro no DELETE ainda responde sucesso; excluir um id inexistente responde 200.
+- **Recommendation:** Apagar `payments` das matrículas do usuário, `enrollments` e `users` na mesma transação (BEGIN/COMMIT/ROLLBACK), devolver 404 para id inexistente e uma mensagem de sucesso honesta (Playbook P-10b).
+
+### F-08 [HIGH] Checkout multi-etapa sem transação e em callback hell
 - **Anti-pattern:** AP-09 Operação multi-etapa sem transação / callback hell
-- **File:** src/AppManager.js:37-76,50-62,86-99,117-122,131-136
-- **Description:** (a) O checkout faz `INSERT INTO users` (69), `INSERT INTO enrollments` (50), `INSERT INTO payments` (54) e `INSERT INTO audit_logs` (57) em callbacks aninhados 5+ níveis, sem `BEGIN/COMMIT/ROLLBACK` — falha no pagamento deixa matrícula sem pagamento. (b) `DELETE FROM users WHERE id = ?` (133) não remove `enrollments.user_id` nem `payments.enrollment_id` dependentes (schema 14-15) e a própria resposta admite: `"Usuário deletado, mas as matrículas e pagamentos ficaram sujos no banco."` (135). (c) O relatório controla o fim das consultas com contadores manuais `coursesPending`/`enrPending` (86-99, 117-122).
-- **Impact:** Dados inconsistentes (matrículas sem pagamento, registros órfãos), relatório financeiro contando matrículas de usuários inexistentes; fluxo frágil e difícil de manter.
-- **Recommendation:** Migrar para `async/await` com helpers promisificados e: (a) executar criação de usuário + matrícula + pagamento + audit log do checkout em uma única transação com rollback; (b) excluir pagamentos, matrículas e o usuário na mesma transação, retornando 404 se o usuário não existe e uma mensagem honesta de sucesso; (c) substituir os contadores manuais por consultas `await` sequenciais/agregadas (Playbook P-10).
+- **File:** src/AppManager.js:37-77,50-61,66-72,83-128
+- **Description:** Criação de usuário (69), matrícula (50), pagamento (54) e audit log (57) são `INSERT`s independentes em callbacks aninhados 6 níveis; a conta é criada antes da decisão de pagamento (46-48). O relatório (83-128) usa contadores manuais `coursesPending`/`enrPending` para saber quando responder.
+- **Impact:** se o `INSERT` em `payments` falhar, a matrícula fica gravada sem pagamento (aluno matriculado sem pagar); checkout com e-mail novo e cartão recusado responde 400 mas cria a conta mesmo assim; falha no audit log é ignorada e o checkout fica sem trilha de auditoria.
+- **Recommendation:** Reescrever com `async/await` sobre helpers promisificados e executar usuário + matrícula + pagamento + audit log em uma única transação, decidindo o pagamento antes de qualquer escrita (Playbook P-10).
 
-### F-07 [HIGH] Regras de negócio dentro dos handlers de rota
+### F-09 [HIGH] Regra de negócio e integração de pagamento dentro das rotas
 - **Anti-pattern:** AP-07 Regra de negócio no lugar errado
-- **File:** src/AppManager.js:28-78,80-128
-- **Description:** O handler de checkout (51 linhas) decide aprovação de pagamento (`cc.startsWith("4") ? "PAID" : "DENIED"`, 46), cria usuário com hash de senha (66-72), grava matrícula/pagamento/auditoria e serializa a resposta. O handler de relatório (49 linhas) calcula receita (`courseData.revenue += payment.amount`, 108-110) dentro dos callbacks de query.
-- **Impact:** Regras de pagamento e de receita não reutilizáveis nem testáveis sem subir HTTP + banco; integração de pagamento acoplada à rota.
-- **Recommendation:** (a) Mover o fluxo de checkout para `controllers/checkoutController.js` e a aprovação de pagamento para `services/paymentService.js`; (b) mover a montagem do relatório para `controllers/reportController.js`, deixando as rotas só com binding HTTP (Playbook P-09).
+- **File:** src/AppManager.js:28-78,46,80-129
+- **Description:** O handler de checkout (50 linhas) valida, consulta, cria conta, decide pagamento (`cc.startsWith("4") ? "PAID" : "DENIED"`), grava e serializa; o handler do relatório (50 linhas) calcula receita (`courseData.revenue += payment.amount`) e monta a resposta.
+- **Impact:** a regra de aprovação de pagamento e o cálculo de receita não podem ser testados nem trocados (gateway real) sem mexer no handler HTTP.
+- **Recommendation:** Mover fluxo para `controllers/checkoutController.js` e `controllers/reportController.js`, a decisão de pagamento para `services/paymentService.js`, e deixar as rotas só com binding HTTP (Playbook P-09).
 
-### F-08 [HIGH] Estado global mutável exportado e dependências instanciadas internamente
+### F-10 [HIGH] Estado global mutável e dependências sem injeção
 - **Anti-pattern:** AP-08 Estado global mutável / sem injeção de dependência
-- **File:** src/utils.js:9-15,25; src/AppManager.js:2,7,59; src/app.js:8
-- **Description:** `let globalCache = {}` e `let totalRevenue = 0` são exportados como estado de módulo (`module.exports = { ..., globalCache, totalRevenue }`); `logAndCache` muta o cache global a cada checkout (59) e ele nunca é lido. A conexão é criada dentro do construtor (`this.db = new sqlite3.Database(':memory:')`, 7), sem possibilidade de injeção.
-- **Impact:** Vazamento de memória crescente (uma chave por usuário), estado compartilhado imprevisível, impossível substituir banco/serviços em testes.
-- **Recommendation:** Remover `globalCache`, `totalRevenue` e `logAndCache`; criar a conexão em `database/connection.js` e injetá-la nos models/controllers via composition root `createApp(deps)` (Playbook P-11).
+- **File:** src/utils.js:9-10,12-15,25; src/AppManager.js:2,7
+- **Description:** `let globalCache = {}` e `let totalRevenue = 0` são módulo-globais exportados; `logAndCache` grava em `globalCache` a cada checkout sem limite nem leitura; `totalRevenue` é exportado como cópia primitiva e importado sem uso; o banco é criado dentro do construtor (`new sqlite3.Database(':memory:')`), sem possibilidade de injeção.
+- **Impact:** o cache cresce a cada checkout sem nunca ser lido (vazamento de memória); testes não conseguem substituir o banco nem isolar estado entre execuções.
+- **Recommendation:** Remover o cache e o contador globais sem uso; criar a conexão em `database/connection.js` e injetá-la via `createApp({ db })` no composition root (Playbook P-11).
 
-### F-09 [MEDIUM] Query N+1 no relatório financeiro
+### F-11 [MEDIUM] Query N+1 no relatório financeiro
 - **Anti-pattern:** AP-11 Query N+1
-- **File:** src/AppManager.js:89-92,102-106
-- **Description:** Para cada curso (`courses.forEach`, 89) executa `SELECT * FROM enrollments WHERE course_id = ?` (92); para cada matrícula (`enrollments.forEach`, 102) executa `SELECT name, email FROM users ...` (104) e `SELECT amount, status FROM payments ...` (106): 1 + C + 2·E queries.
-- **Impact:** Tempo de resposta cresce linearmente com matrículas; sobrecarga no banco.
-- **Recommendation:** Uma única query com `LEFT JOIN` courses → enrollments → users → payments, agregando em memória no controller (Playbook P-07).
+- **File:** src/AppManager.js:89,92,102,104,106
+- **Description:** Para cada curso, `SELECT * FROM enrollments WHERE course_id = ?`; para cada matrícula, `SELECT ... FROM users` e `SELECT ... FROM payments` — 1 + C + 2·M queries.
+- **Impact:** o tempo do relatório cresce linearmente com o número de matrículas.
+- **Recommendation:** Uma única query com `LEFT JOIN` courses → enrollments → users → payments e agregação em memória (Playbook P-07).
 
-### F-10 [MEDIUM] Erros ignorados, respostas em texto solto e ausência de handler central
+### F-12 [MEDIUM] Erros ignorados e respostas de erro inconsistentes
 - **Anti-pattern:** AP-12 Tratamento de erro genérico e disperso
-- **File:** src/AppManager.js:35,38,41,48,51,55,57,70,84,92,104,106,133
-- **Description:** Erros respondidos como strings soltas com formatos diferentes (`res.status(400).send("Bad Request")`, `send("Erro DB")`, `send("Erro Matrícula")`...). Vários callbacks ignoram `err` (57, 92, 104, 106, 133) — em 92 um erro torna `enrollments` indefinido e `enrollments.length` lança exceção dentro do callback, derrubando o processo; em 133 o DELETE responde sucesso mesmo falhando. Não existe middleware `(err, req, res, next)`. O 404 de curso também mascara erros de banco (`if (err || !course)`, 38).
-- **Impact:** Clientes não conseguem tratar erros de forma consistente; falhas silenciosas e crash do servidor.
-- **Recommendation:** Criar classes de erro (`AppError`/`NotFoundError`/`ValidationError`) e `middlewares/errorHandler.js` com corpo JSON padronizado `{ error: <mensagem> }`, propagando erros via `async` + `next(err)` (Playbook P-08).
+- **File:** src/AppManager.js:35,38,41,48,51,55,57,70,84,92-93,104,106,133-135
+- **Description:** Erros respondidos como texto solto (`"Bad Request"`, `"Erro DB"`, `"Erro Matrícula"`); `err` ignorado nos callbacks das linhas 57, 92, 104, 106 e 133; em 92-93 um erro deixa `enrollments` `undefined` e `enrollments.length` lança fora de qualquer handler; erro de banco em 38 vira 404. Não existe middleware `(err, req, res, next)`.
+- **Impact:** falhas de banco derrubam o processo ou viram respostas enganosas; clientes não têm formato de erro previsível.
+- **Recommendation:** Classes de erro de domínio + middleware central de erros com corpo JSON padronizado (Playbook P-08).
 
-### F-11 [MEDIUM] Validação de entrada insuficiente no checkout e na exclusão
-- **Anti-pattern:** AP-13 Validação de entrada ausente ou duplicada
-- **File:** src/AppManager.js:35,46,132
-- **Description:** O checkout só testa truthiness (`if (!u || !e || !cid || !cc)`); `card` numérico (`"card": 4111...`) faz `cc.startsWith` (46) lançar `TypeError` dentro de callback do sqlite e derrubar o processo; e-mail não é validado. `req.params.id` (132) é usado sem checar se é inteiro.
-- **Impact:** Um único request malformado derruba a API (DoS); dados inválidos persistidos.
-- **Recommendation:** Validar tipos/formatos (strings não vazias, e-mail, `c_id` inteiro positivo, `card` string numérica, `id` inteiro) em um módulo de validação usado pelos controllers, respondendo 400 (Playbook P-15).
+### F-13 [MEDIUM] Validação de entrada ausente no checkout e na exclusão
+- **Anti-pattern:** AP-13 Validação de entrada ausente
+- **File:** src/AppManager.js:29-35,46,68,132
+- **Description:** Só há checagem de presença (`if (!u || !e || !cid || !cc)`); `card` não é validado como string (`cc.startsWith` lança `TypeError` se vier número, dentro de callback do sqlite); `eml` sem formato; `pwd` opcional; `:id` não é validado como inteiro.
+- **Impact:** `POST /api/checkout` com `"card": 4111` derruba o processo (exceção não capturada em callback); e-mails inválidos e contas sem senha são criados.
+- **Recommendation:** Validador do payload de checkout (tipos, formato de e-mail, `c_id` inteiro, `card` string numérica, `pwd` obrigatório para conta nova) e do `:id` (Playbook P-15).
 
-### F-12 [MEDIUM] APIs de callback e padrões obsoletos do Node
+### F-14 [MEDIUM] APIs obsoletas: callbacks do sqlite3 e `const self = this`
 - **Anti-pattern:** AP-14 Uso de API deprecated / obsoleta
 - **File:** src/AppManager.js:26,37,40,50,54,57,69,83,92,104,106,133
-- **Description:** Toda a persistência usa a API de callbacks do `sqlite3` (`this.db.get(..., (err, row) => ...)`), com `const self = this` (26) e `function(err)` (50, 54, 69) só para acessar `this.lastID`.
-- **Impact:** Impede `async/await`, transações legíveis e propagação de erros para o handler central; origem direta do callback hell de F-06.
-- **Recommendation:** Envolver `run/get/all` em Promises (`util.promisify` / wrapper retornando `{ lastID, changes }`) e usar arrow functions/`async` (Playbook P-12).
+- **Description:** Todo acesso usa a API de callbacks do `sqlite3` e o alias `const self = this` para escapar do `function(err)` que expõe `this.lastID`.
+- **Impact:** impede `async/await` e transações legíveis; força o aninhamento descrito em F-08.
+- **Recommendation:** Helpers promisificados (`run/get/all`) em `database/connection.js` e arrow functions (Playbook P-12).
 
-### F-13 [LOW] Magic numbers e strings de status soltas
+### F-15 [MEDIUM] Lógica de finalização do relatório duplicada
+- **Anti-pattern:** AP-15 Lógica / serialização duplicada
+- **File:** src/AppManager.js:96-98,119-121
+- **Description:** O bloco `report.push(courseData); coursesPending--; if (coursesPending === 0) res.json(report);` aparece duas vezes.
+- **Impact:** qualquer ajuste no fechamento do relatório precisa ser repetido nos dois ramos; esquecer um gera resposta dupla ou nunca enviada.
+- **Recommendation:** Montar o relatório em uma função única do controller a partir do resultado agregado (Playbook P-15).
+
+### F-16 [LOW] Magic numbers e strings de status soltas
 - **Anti-pattern:** AP-16 Magic numbers e strings soltas
-- **File:** src/utils.js:6,19; src/AppManager.js:21,37,46,48,68,108
-- **Description:** Porta `3000` fixa (utils 6), `10000` iterações (utils 19), prefixo `"4"` de aprovação de cartão (46), status `'PAID'`/`"DENIED"` repetidos (21, 46, 48, 108), `active = 1` (37), senha default `"123456"` (68).
-- **Impact:** Regras escondidas em literais, divergência fácil entre locais.
-- **Recommendation:** Centralizar em `config/constants.js` (`PAYMENT_STATUS`, `APPROVED_CARD_PREFIX`) e porta via `PORT` (Playbook P-13).
+- **File:** src/AppManager.js:21,46,48,68,108; src/utils.js:6,19-22
+- **Description:** Regra de aprovação `"4"`, status `'PAID'`/`"DENIED"` repetidos, senha default `"123456"`, porta `3000`, `10000`/`2`/`10` no "hash".
+- **Impact:** regras e status ficam espalhados e sujeitos a divergência.
+- **Recommendation:** Constantes nomeadas (`PAYMENT_STATUS`, prefixo aprovado) e porta via config (Playbook P-13).
 
-### F-14 [LOW] `console.log` usado como logging
+### F-17 [LOW] `console.log` como logging
 - **Anti-pattern:** AP-17 `print`/`console.log` como logging
 - **File:** src/app.js:13; src/utils.js:13; src/AppManager.js:45
-- **Description:** `console.log(\`Frankenstein LMS rodando...\`)`, `console.log(\`[LOG] Salvando no cache: ${key}\`)` e o log de cartão (F-04).
-- **Impact:** Sem níveis, sem controle de saída nem estrutura.
-- **Recommendation:** Logger mínimo em `utils/logger.js` com níveis (`info/warn/error`) sobre `console` (Playbook P-14).
+- **Description:** Eventos registrados com `console.log` sem nível nem estrutura.
+- **Impact:** impossível filtrar por nível ou silenciar em testes.
+- **Recommendation:** Logger mínimo com níveis em `utils/logger.js` (Playbook P-14).
 
-### F-15 [LOW] Nomes crípticos, imports e configurações mortas
+### F-18 [LOW] Nomes ruins, código morto e estilo obsoleto
 - **Anti-pattern:** AP-18 Nomes ruins, imports mortos e estilo obsoleto
-- **File:** src/AppManager.js:2,29-33,104; src/utils.js:2-5,9-10
-- **Description:** Variáveis `u`, `e`, `p`, `cid`, `cc` (29-33); `totalRevenue` importado e nunca usado (AppManager 2); `dbUser`, `dbPass`, `smtpUser` nunca lidos; `globalCache` nunca lido; `SELECT name, email` (104) busca `email` sem uso.
-- **Impact:** Leitura difícil e código morto que confunde manutenção.
-- **Recommendation:** Renomear internamente (`name`, `email`, `password`, `courseId`, `cardNumber`), mantendo os campos da API (`usr`, `eml`, `pwd`, `c_id`, `card`) por contrato; remover imports e configs mortos (Playbook P-16).
+- **File:** src/AppManager.js:2,5-8,29-33; src/utils.js:2,5,9-10,17,25
+- **Description:** Variáveis `u`, `e`, `p`, `cid`, `cc`; `totalRevenue` importado sem uso; `dbUser`, `smtpUser`, `globalCache` nunca lidos; construtor com linha vazia; nomes `AppManager`, `utils`, `badCrypto`.
+- **Impact:** leitura difícil e código morto que sugere funcionalidades inexistentes.
+- **Recommendation:** Nomes descritivos internamente (mantendo os campos `usr`/`eml`/`pwd`/`c_id`/`card` do contrato) e remoção do código morto (Playbook P-16).
 
 ## Deprecated APIs
 | Location | Deprecated usage | Modern replacement |
 |---|---|---|
-| src/AppManager.js:37,40,50,54,57,69,83,92,104,106,133 | API de callbacks do `sqlite3` (`db.get/all/run(sql, params, cb)`) | Wrapper com Promises + `async`/`await` |
-| src/AppManager.js:26 | `const self = this` | Arrow functions / variáveis locais |
-| src/AppManager.js:50,54,69 | `function(err) { this.lastID }` | Helper `run()` promisificado retornando `{ lastID, changes }` |
+| src/AppManager.js:37,40,50,54,57,69,83,92,104,106,133 | API de callbacks do `sqlite3` (`db.get/all/run(sql, params, cb)`) | Helpers promisificados + `async/await` |
+| src/AppManager.js:26 | `const self = this` | Arrow functions / valores retornados pelo helper `run` |
 
 ## Endpoint Inventory
 | Method | Path | Handler |
@@ -143,17 +163,16 @@ CRITICAL: 5 | HIGH: 3 | MEDIUM: 4 | LOW: 3
 ## Proposed Target Structure
 ```
 ecommerce-api-legacy/
-├── package.json                  # "start": "node src/server.js"
+├── package.json                  # "start": "node src/app.js" mantido
 ├── .env.example
 └── src/
-    ├── app.js                    # createApp(deps): express.json, rotas, error handler
-    ├── server.js                 # config + conexão + schema + listen
-    ├── errors.js                 # AppError, ValidationError, NotFoundError, UnauthorizedError
+    ├── app.js                    # entry point: lê config, abre o banco, chama listen
+    ├── server.js                 # createApp({ db, config }): composition root
     ├── config/
-    │   ├── index.js              # process.env (PORT, PAYMENT_GATEWAY_KEY, ADMIN_TOKEN, DB_PATH)
-    │   └── constants.js          # PAYMENT_STATUS, APPROVED_CARD_PREFIX
+    │   ├── index.js              # process.env + defaults seguros
+    │   └── constants.js          # PAYMENT_STATUS, regras de aprovação
     ├── database/
-    │   ├── connection.js         # sqlite3 + run/get/all/transaction promisificados
+    │   ├── connection.js         # sqlite3 promisificado (run/get/all/transaction)
     │   └── schema.js             # CREATE TABLE + seed (senha com hash)
     ├── models/
     │   ├── userModel.js
@@ -162,25 +181,26 @@ ecommerce-api-legacy/
     │   ├── paymentModel.js
     │   ├── auditLogModel.js
     │   └── reportModel.js        # query agregada com JOIN
-    ├── services/
-    │   ├── passwordService.js    # crypto.scrypt + salt
-    │   └── paymentService.js     # aprovação do cartão
     ├── controllers/
     │   ├── checkoutController.js
     │   ├── reportController.js
     │   └── userController.js
+    ├── services/
+    │   ├── paymentService.js
+    │   └── passwordService.js    # crypto.scrypt
     ├── routes/
     │   ├── checkoutRoutes.js
     │   ├── adminRoutes.js
     │   └── userRoutes.js
     ├── middlewares/
-    │   ├── auth.js               # requireAdmin (ADMIN_TOKEN)
+    │   ├── auth.js               # requireAdmin (Bearer ADMIN_TOKEN)
     │   └── errorHandler.js
+    ├── errors.js
     └── utils/
         ├── asyncHandler.js
         └── logger.js
 ```
 
 ================================
-Total: 15 findings
+Total: 18 findings
 ================================

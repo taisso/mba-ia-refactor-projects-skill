@@ -1,0 +1,65 @@
+# Verificação independente (script escrito fora da execução da skill, rodado contra o código gerado)
+# Cada app sobe com banco temporário; [P1]/[P2]/[P3] = projeto
+
+OK   [P1] anônimo GET /usuarios: got 401, expected 401
+OK   [P1] anônimo GET /usuarios/2: got 401, expected 401
+OK   [P1] anônimo GET /pedidos: got 401, expected 401
+OK   [P1] anônimo GET /pedidos/usuario/2: got 401, expected 401
+OK   [P1] anônimo POST /pedidos: got 401, expected 401
+OK   [P1] anônimo PUT /pedidos/1/status: got 401, expected 401
+OK   [P1] anônimo POST /produtos: got 401, expected 401
+OK   [P1] anônimo PUT /produtos/1: got 401, expected 401
+OK   [P1] anônimo DELETE /produtos/1: got 401, expected 401
+OK   [P1] anônimo GET /relatorios/vendas: got 401, expected 401
+OK   [P1] anônimo GET /produtos (catálogo público): got 200, expected 200
+OK   [P1] anônimo POST /admin/reset-db: got 401, expected 401
+OK   [P1] anônimo POST /admin/query (removida): got 404, expected 404
+OK   [P1] login SQLi admin@loja.com' --: got 401, expected 401
+OK   [P1] login admin/admin123 (senha antiga) recusado: got 401, expected 401
+OK   [P1] cliente GET /usuarios: got 403, expected 403
+OK   [P1] cliente GET /usuarios/<outro>: got 403, expected 403
+OK   [P1] cliente GET /usuarios/<próprio>: got 200, expected 200
+OK   [P1] cliente PUT /produtos/1: got 403, expected 403
+OK   [P1] cliente POST /pedidos para outro usuário: got 403, expected 403
+OK   [P1] admin GET /usuarios: got 200, expected 200
+OK   [P1] cliente cria o próprio pedido: got 201, expected 201
+OK   [P1] estoque após pedido: got 7, expected 7
+OK   [P1] admin cancela pedido: got 200, expected 200
+OK   [P1] estoque após cancelar (devolvido): got 10, expected 10
+OK   [P1] estoque após cancelar de novo (não duplica): got 10, expected 10
+OK   [P1] admin reativa pedido cancelado: got 200, expected 200
+OK   [P1] estoque após reativar (baixa de novo): got 7, expected 7
+OK   [P1] cliente PUT /pedidos/<id>/status: got 403, expected 403
+OK   [P1] cliente GET /usuarios/<id> sem campo senha: got False, expected False
+OK   [P2] anônimo GET /api/admin/financial-report: got 401, expected 401
+OK   [P2] anônimo DELETE /api/users/1: got 401, expected 401
+OK   [P2] admin GET /api/admin/financial-report: got 200, expected 200
+OK   [P2] checkout com e-mail do seed e senha errada: got 401, expected 401
+OK   [P2] checkout novo sem pwd: got 400, expected 400
+OK   [P2] checkout público: got 200, expected 200
+OK   [P2] checkout com e-mail existente e senha errada: got 401, expected 401
+OK   [P2] admin DELETE /api/users/999 (inexistente): got 404, expected 404
+OK   [P2] admin DELETE /api/users/1: got 200, expected 200
+OK   [P2] relatório sem aluno 'Unknown' após DELETE: got False, expected False
+OK   [P3] anônimo PUT /users/1 {password}: got 401, expected 401
+OK   [P3] login com senha 'hacked99' recusado: got 401, expected 401
+OK   [P3] admin ainda loga com a senha original: got 200, expected 200
+OK   [P3] Maria PUT /users/1 {password} (outra conta): got 403, expected 403
+OK   [P3] Maria PUT /users/<própria> {role: admin}: got 403, expected 403
+OK   [P3] Maria PUT /users/<própria> {name}: got 200, expected 200
+OK   [P3] anônimo POST /users {role: admin}: got 401, expected 401
+OK   [P3] Maria POST /users {role: admin}: got 403, expected 403
+OK   [P3] Maria DELETE /tasks/1 (task do admin): got 403, expected 403
+OK   [P3] anônimo GET /tasks: got 401, expected 401
+OK   [P3] anônimo GET /reports/summary: got 401, expected 401
+OK   [P3] Maria POST /categories: got 403, expected 403
+OK   [P3] Maria GET /reports/user/1 (outro usuário): got 403, expected 403
+OK   [P3] Maria GET /tasks (autenticado): got 200, expected 200
+OK   [P3] Maria GET /users (lista admin): got 403, expected 403
+OK   [P3] resposta do login sem password: got False, expected False
+OK   [P3] anônimo DELETE /users/2: got 401, expected 401
+OK   [P3] token falso fake-jwt-token-1: got 401, expected 401
+OK   [P3] admin troca senha da Maria: got 200, expected 200
+OK   [P3] Maria loga com a nova senha: got 200, expected 200
+
+60/60 checks OK

@@ -1,20 +1,605 @@
-GET /                                        -> 200 | {   "endpoints": {     "health": "/health",     "login": "/login",     "pedidos": "/pedidos",     "produtos": "/produtos",     "relatorios": "/relatorios/vendas
-GET /health                                  -> 200 | {   "ambiente": "producao",   "counts": {     "pedidos": 0,     "produtos": 10,     "usuarios": 3   },   "database": "connected",   "db_path": "loja.db",   "deb
-GET /produtos                                -> 200 | {   "dados": [     {       "ativo": 1,       "categoria": "informatica",       "criado_em": "2026-12-13 13:51:21",       "descricao": "Notebook potente para jog
-GET /produtos/busca?q=Mouse                  -> 200 | {   "dados": [     {       "ativo": 1,       "categoria": "informatica",       "criado_em": "2026-12-13 13:51:21",       "descricao": "Mouse sem fio ergon\u00f4
-GET /produtos/1                              -> 200 | {   "dados": {     "ativo": 1,     "categoria": "informatica",     "criado_em": "2026-12-13 13:51:21",     "descricao": "Notebook potente para jogos",     "esto
-GET /produtos/999                            -> 404 | {   "erro": "Produto n\u00e3o encontrado",   "sucesso": false } 
-POST /produtos                                -> 201 | {   "dados": {     "id": 11   },   "mensagem": "Produto criado",   "sucesso": true } 
-POST /produtos                                -> 400 | {   "erro": "Pre\u00e7o \u00e9 obrigat\u00f3rio" } 
-PUT /produtos/11                             -> 200 | {   "mensagem": "Produto atualizado",   "sucesso": true } 
-DELETE /produtos/11                             -> 200 | {   "mensagem": "Produto deletado",   "sucesso": true } 
-GET /usuarios                                -> 200 | {   "dados": [     {       "criado_em": "2026-12-13 13:51:21",       "email": "admin@loja.com",       "id": 1,       "nome": "Admin",       "senha": "admin123",
-GET /usuarios/1                              -> 200 | {   "dados": {     "criado_em": "2026-12-13 13:51:21",     "email": "admin@loja.com",     "id": 1,     "nome": "Admin",     "senha": "admin123",     "tipo": "ad
-POST /usuarios                                -> 201 | {   "dados": {     "id": 4   },   "sucesso": true } 
-POST /login                                   -> 200 | {   "dados": {     "email": "joao@email.com",     "id": 2,     "nome": "Jo\u00e3o Silva",     "tipo": "cliente"   },   "mensagem": "Login OK",   "sucesso": true
-POST /login                                   -> 401 | {   "erro": "Email ou senha inv\u00e1lidos",   "sucesso": false } 
-POST /pedidos                                 -> 201 | {   "dados": {     "pedido_id": 1,     "total": 89.9   },   "mensagem": "Pedido criado com sucesso",   "sucesso": true } 
-GET /pedidos                                 -> 200 | {   "dados": [     {       "criado_em": "2026-12-13 13:51:22",       "id": 1,       "itens": [         {           "preco_unitario": 89.9,           "produto_id
-GET /pedidos/usuario/2                       -> 200 | {   "dados": [     {       "criado_em": "2026-12-13 13:51:22",       "id": 1,       "itens": [         {           "preco_unitario": 89.9,           "produto_id
-PUT /pedidos/1/status                        -> 200 | {   "mensagem": "Status atualizado",   "sucesso": true } 
-GET /relatorios/vendas                       -> 200 | {   "dados": {     "desconto_aplicavel": 0,     "faturamento_bruto": 89.9,     "faturamento_liquido": 89.9,     "pedidos_aprovados": 1,     "pedidos_cancelados"
+# Projeto 1 — baseline (código legado, commit 6d1ce62), gerado na Fase 3 da skill
+
+==================== Requests do inventário ====================
+01	GET /	200	{  "endpoints": {    "health": "/health",    "login": "/login",    "pedidos": "/pedidos",    "produtos": "/produtos",    "relatorios": "/relatorios/vendas",    "usuarios": "/usuarios"  },  "mensagem": "Bem-vindo \u00e0 API da Loja",  "versao": "1.0.0"}
+02	GET /produtos	200	{  "dados": [    {      "ativo": 1,      "categoria": "informatica",      "criado_em": "2026-12-16 16:43:53",      "descricao": "Notebook potente para jogos",      "estoque": 10,      "id": 1,      "nome": "Notebook Gamer",      "preco": 5999.99    },    {      "ativo": 1,      "categoria": "informatica",      "criado_em": "2026-12-16 16:43:53",      "descricao": "Mouse sem fio ergon\u00f4mico",      "estoque": 50,      "id": 2,      "nome": "Mouse Wireless",      "preco": 89.9    },    {      "ativo": 1,      "categoria": "informatica",      "criado_em": "2026-12-16 16:43:53",      "descricao": "Teclado mec\u00e2nico RGB",      "estoque": 30,      "id": 3,      "nome": "Teclado Mec\u00e2nico",      "preco": 299.9    },    {      "ativo": 1,      "categoria": "informatica",      "criado_em": "2026-12-16 16:43:53",      "descricao": "Monitor 27 polegadas 144hz",      "estoque": 15,      "id": 4,      "nome": "Monitor 27''",      "preco": 1899.9    },    {      "ativo": 1,      "categoria": "informatica",      "criado_em": "2026-12-16 16:43:53",      "descricao": "Headset com microfone",      "estoque": 25,      "id": 5,      "nome": "Headset Gamer",      "preco": 199.9    },    {      "ativo": 1,      "categoria": "moveis",      "criado_em": "2026-12-16 16:43:53",      "descricao": "Cadeira ergon\u00f4mica",      "estoque": 8,      "id": 6,      "nome": "Cadeira Gamer",      "preco": 1299.9    },    {      "ativo": 1,      "categoria": "informatica",      "criado_em": "2026-12-16 16:43:53",      "descricao": "Webcam 1080p",      "estoque": 20,      "id": 7,      "nome": "Webcam HD",      "preco": 249.9    },    {      "ativo": 1,      "categoria": "informatica",      "criado_em": "2026-12-16 16:43:53",      "descricao": "Hub USB 3.0 7 portas",      "estoque": 40,      "id": 8,      "nome": "Hub USB",      "preco": 79.9    },    {      "ativo": 1,      "categoria": "informatica",      "criado_em": "2026-12-16 16:43:53",      "descricao": "SSD NVMe 1TB",      "estoque": 35,      "id": 9,      "nome": "SSD 1TB",      "preco": 449.9    },    {      "ativo": 1,      "categoria": "vestuario",      "criado_em": "2026-12-16 16:43:53",      "descricao": "Camiseta estampa c\u00f3digo",      "estoque": 100,      "id": 10,      "nome": "Camiseta Dev",      "preco": 59.9    }  ],  "sucesso": true}
+03	GET /produtos/busca?q=Mouse	200	{  "dados": [    {      "ativo": 1,      "categoria": "informatica",      "criado_em": "2026-12-16 16:43:53",      "descricao": "Mouse sem fio ergon\u00f4mico",      "estoque": 50,      "id": 2,      "nome": "Mouse Wireless",      "preco": 89.9    }  ],  "sucesso": true,  "total": 1}
+04	GET /produtos/busca?categoria=moveis&preco_min=100&preco_max=2000	200	{  "dados": [    {      "ativo": 1,      "categoria": "moveis",      "criado_em": "2026-12-16 16:43:53",      "descricao": "Cadeira ergon\u00f4mica",      "estoque": 8,      "id": 6,      "nome": "Cadeira Gamer",      "preco": 1299.9    }  ],  "sucesso": true,  "total": 1}
+05	GET /produtos/1	200	{  "dados": {    "ativo": 1,    "categoria": "informatica",    "criado_em": "2026-12-16 16:43:53",    "descricao": "Notebook potente para jogos",    "estoque": 10,    "id": 1,    "nome": "Notebook Gamer",    "preco": 5999.99  },  "sucesso": true}
+06	GET /produtos/999	404	{  "erro": "Produto n\u00e3o encontrado",  "sucesso": false}
+07	POST /produtos	201	{  "dados": {    "id": 11  },  "mensagem": "Produto criado",  "sucesso": true}
+08	POST /produtos	400	{  "erro": "Nome \u00e9 obrigat\u00f3rio"}
+09	POST /produtos	400	{  "erro": "Categoria inv\u00e1lida. V\u00e1lidas: ['informatica', 'moveis', 'vestuario', 'geral', 'eletronicos', 'livros']"}
+10	PUT /produtos/11	200	{  "mensagem": "Produto atualizado",  "sucesso": true}
+11	PUT /produtos/999	404	{  "erro": "Produto n\u00e3o encontrado"}
+12	PUT /produtos/11	400	{  "erro": "Pre\u00e7o n\u00e3o pode ser negativo"}
+13	DELETE /produtos/11	200	{  "mensagem": "Produto deletado",  "sucesso": true}
+14	DELETE /produtos/999	404	{  "erro": "Produto n\u00e3o encontrado"}
+15	GET /usuarios	200	{  "dados": [    {      "criado_em": "2026-12-16 16:43:53",      "email": "admin@loja.com",      "id": 1,      "nome": "Admin",      "senha": "admin123",      "tipo": "admin"    },    {      "criado_em": "2026-12-16 16:43:53",      "email": "joao@email.com",      "id": 2,      "nome": "Jo\u00e3o Silva",      "senha": "123456",      "tipo": "cliente"    },    {      "criado_em": "2026-12-16 16:43:53",      "email": "maria@email.com",      "id": 3,      "nome": "Maria Santos",      "senha": "senha123",      "tipo": "cliente"    }  ],  "sucesso": true}
+16	GET /usuarios/2	200	{  "dados": {    "criado_em": "2026-12-16 16:43:53",    "email": "joao@email.com",    "id": 2,    "nome": "Jo\u00e3o Silva",    "senha": "123456",    "tipo": "cliente"  },  "sucesso": true}
+17	GET /usuarios/999	404	{  "erro": "Usu\u00e1rio n\u00e3o encontrado"}
+18	POST /usuarios	201	{  "dados": {    "id": 4  },  "sucesso": true}
+19	POST /usuarios	400	{  "erro": "Nome, email e senha s\u00e3o obrigat\u00f3rios"}
+20	POST /login	200	{  "dados": {    "email": "joao@email.com",    "id": 2,    "nome": "Jo\u00e3o Silva",    "tipo": "cliente"  },  "mensagem": "Login OK",  "sucesso": true}
+21	POST /login	401	{  "erro": "Email ou senha inv\u00e1lidos",  "sucesso": false}
+22	POST /login	400	{  "erro": "Email e senha s\u00e3o obrigat\u00f3rios"}
+23	POST /pedidos	201	{  "dados": {    "pedido_id": 1,    "total": 6179.79  },  "mensagem": "Pedido criado com sucesso",  "sucesso": true}
+24	POST /pedidos	400	{  "erro": "Estoque insuficiente para Cadeira Gamer",  "sucesso": false}
+25	POST /pedidos	400	{  "erro": "Produto 999 n\u00e3o encontrado",  "sucesso": false}
+26	POST /pedidos	400	{  "erro": "Pedido deve ter pelo menos 1 item"}
+27	GET /pedidos	200	{  "dados": [    {      "criado_em": "2026-12-16 16:43:54",      "id": 1,      "itens": [        {          "preco_unitario": 5999.99,          "produto_id": 1,          "produto_nome": "Notebook Gamer",          "quantidade": 1        },        {          "preco_unitario": 89.9,          "produto_id": 2,          "produto_nome": "Mouse Wireless",          "quantidade": 2        }      ],      "status": "pendente",      "total": 6179.79,      "usuario_id": 2    }  ],  "sucesso": true}
+28	GET /pedidos/usuario/2	200	{  "dados": [    {      "criado_em": "2026-12-16 16:43:54",      "id": 1,      "itens": [        {          "preco_unitario": 5999.99,          "produto_id": 1,          "produto_nome": "Notebook Gamer",          "quantidade": 1        },        {          "preco_unitario": 89.9,          "produto_id": 2,          "produto_nome": "Mouse Wireless",          "quantidade": 2        }      ],      "status": "pendente",      "total": 6179.79,      "usuario_id": 2    }  ],  "sucesso": true}
+29	PUT /pedidos/1/status	200	{  "mensagem": "Status atualizado",  "sucesso": true}
+30	PUT /pedidos/1/status	400	{  "erro": "Status inv\u00e1lido"}
+31	GET /relatorios/vendas	200	{  "dados": {    "desconto_aplicavel": 308.99,    "faturamento_bruto": 6179.79,    "faturamento_liquido": 5870.8,    "pedidos_aprovados": 1,    "pedidos_cancelados": 0,    "pedidos_pendentes": 0,    "ticket_medio": 6179.79,    "total_pedidos": 1  },  "sucesso": true}
+32	GET /health	200	{  "ambiente": "producao",  "counts": {    "pedidos": 1,    "produtos": 10,    "usuarios": 4  },  "database": "connected",  "db_path": "loja.db",  "debug": true,  "secret_key": "minha-chave-super-secreta-123",  "status": "ok",  "versao": "1.0.0"}
+33	POST /admin/query	200	{  "dados": [    {      "x": 1    }  ],  "sucesso": true}
+34	POST /admin/reset-db	200	{  "mensagem": "Banco de dados resetado",  "sucesso": true}
+
+==================== Cenários de Impact — parte 1 ====================
+== F-01a login bypass com SQLi (esperado depois: 401)
+{
+  "dados": {
+    "email": "admin@loja.com",
+    "id": 1,
+    "nome": "Admin",
+    "tipo": "admin"
+  },
+  "mensagem": "Login OK",
+  "sucesso": true
+}
+ [200]
+== F-01b UNION na busca vaza senhas (esperado depois: sem e-mail/senha no resultado)
+{
+  "dados": [
+    {
+      "ativo": 0,
+      "categoria": "admin",
+      "criado_em": "2026-12-16 16:44:08",
+      "descricao": "admin@loja.com",
+      "estoque": 0,
+      "id": 1,
+      "nome": "Admin",
+      "preco": "admin123"
+    },
+    {
+      "ativo": 1,
+      "categoria": "informatica",
+      "criado_em": "2026-12-16 16:44:08",
+      "descricao": "Notebook potente para jogos",
+      "estoque": 10,
+      "id": 1,
+      "nome": "Notebook Gamer",
+      "preco": 5999.99
+    },
+    {
+      "ativo": 0,
+      "categoria": "cliente",
+      "criado_em": "2026-12-16 16:44:08",
+      "descricao": "joao@email.com",
+      "estoque": 0,
+      "id": 2,
+      "nome": "Jo\u00e3o Silva",
+      "preco": "123456"
+    },
+    {
+      "ativo": 1,
+      "categoria": "informatica",
+      "criado_em": "2026-12-16 16:44:08",
+      "descricao": "Mouse sem fio ergon\u00f4mico",
+      "estoque": 50,
+      "id": 2,
+      "nome": "Mouse Wireless",
+      "preco": 89.9
+    },
+    {
+      "ativo": 0,
+      "categoria": "cliente",
+      "criado_em": "2026-12-16 16:44:08",
+      "descricao": "maria@email.com",
+      "estoque": 0,
+      "id": 3,
+      "nome": "Maria Santos",
+      "preco": "senha123"
+    },
+    {
+      "ativo": 1,
+      "categoria": "informatica",
+      "criado_em": "2026-12-16 16:44:08",
+      "descricao": "Teclado mec\u00e2nico RGB",
+      "estoque": 30,
+      "id": 3,
+      "nome": "Teclado Mec\u00e2nico",
+      "preco": 299.9
+    },
+    {
+      "ativo": 1,
+      "categoria": "informatica",
+      "criado_em": "2026-12-16 16:44:08",
+      "descricao": "Monitor 27 polegadas 144hz",
+      "estoque": 15,
+      "id": 4,
+      "nome": "Monitor 27''",
+      "preco": 1899.9
+    },
+    {
+      "ativo": 1,
+      "categoria": "informatica",
+      "criado_em": "2026-12-16 16:44:08",
+      "descricao": "Headset com microfone",
+      "estoque": 25,
+      "id": 5,
+      "nome": "Headset Gamer",
+      "preco": 199.9
+    },
+    {
+      "ativo": 1,
+      "categoria": "moveis",
+      "criado_em": "2026-12-16 16:44:08",
+      "descricao": "Cadeira ergon\u00f4mica",
+      "estoque": 8,
+      "id": 6,
+      "nome": "Cadeira Gamer",
+      "preco": 1299.9
+    },
+    {
+      "ativo": 1,
+      "categoria": "informatica",
+      "criado_em": "2026-12-16 16:44:08",
+      "descricao": "Webcam 1080p",
+      "estoque": 20,
+      "id": 7,
+      "nome": "Webcam HD",
+      "preco": 249.9
+    },
+    {
+      "ativo": 1,
+      "categoria": "informatica",
+      "criado_em": "2026-12-16 16:44:08",
+      "descricao": "Hub USB 3.0 7 portas",
+      "estoque": 40,
+      "id": 8,
+      "nome": "Hub USB",
+      "preco": 79.9
+    },
+    {
+      "ativo": 1,
+      "categoria": "informatica",
+      "criado_em": "2026-12-16 16:44:08",
+      "descricao": "SSD NVMe 1TB",
+      "estoque": 35,
+      "id": 9,
+      "nome": "SSD 1TB",
+      "preco": 449.9
+    },
+    {
+      "ativo": 1,
+      "categoria": "vestuario",
+      "criado_em": "2026-12-16 16:44:08",
+      "descricao": "Camiseta estampa c\u00f3digo",
+      "estoque": 100,
+      "id": 10,
+      "nome": "Camiseta Dev",
+      "preco": 59.9
+    }
+  ],
+  "sucesso": true,
+  "total": 13
+}
+ [200]
+== F-01c produto_id '1 OR 1=1' baixa estoque de todos (esperado depois: 400 e estoques intactos)
+[(3, 30), (10, 100)]
+{
+  "dados": {
+    "pedido_id": 1,
+    "total": 5999.99
+  },
+  "mensagem": "Pedido criado com sucesso",
+  "sucesso": true
+}
+ [201]
+[(3, 29), (10, 99)]
+== F-02a /admin/query anônimo lê senhas (esperado: 404)
+{
+  "dados": [
+    {
+      "email": "admin@loja.com",
+      "senha": "admin123"
+    },
+    {
+      "email": "joao@email.com",
+      "senha": "123456"
+    },
+    {
+      "email": "maria@email.com",
+      "senha": "senha123"
+    }
+  ],
+  "sucesso": true
+}
+ [200]
+== F-02b /admin/query anônimo se promove a admin (esperado: 404 e tipo continua cliente)
+{
+  "mensagem": "Query executada",
+  "sucesso": true
+}
+ [200]
+[(3, 'admin')]
+== F-03a senha do admin legível no banco (esperado: hash)
+[('admin123',)]
+== F-03b usuário novo grava senha em claro (esperado: hash)
+{
+  "dados": {
+    "id": 4
+  },
+  "sucesso": true
+}
+ [201]
+[('minhasenha',)]
+== F-04a GET /usuarios anônimo devolve senhas (esperado: 401; com admin, sem campo senha)
+{
+  "dados": [
+    {
+      "criado_em": "2026-12-16 16:44:08",
+      "email": "admin@loja.com",
+      "id": 1,
+      "nome": "Admin",
+      "senha": "admin123",
+      "tipo": "admin"
+    },
+    {
+      "criado_em": "2026-12-16 16:44:08",
+      "email": "joao@email.com",
+      "id": 2,
+      "nome": "Jo\u00e3o Silva",
+      "senha": "123456",
+      "tipo": "cliente"
+    },
+    {
+      "criado_em": "2026-12-16 16:44:08",
+      "email": "maria@email.com",
+      "id": 3,
+      "nome": "Maria Santos",
+      "senha": "senha123",
+      "tipo": "admin"
+    },
+    {
+      "criado_em": "2026-12-16 16:44:08",
+      "email": "cen@email.com",
+      "id": 4,
+      "nome": "Cen",
+      "senha": "minhasenha",
+      "tipo": "cliente"
+    }
+  ],
+  "sucesso": true
+}
+ [200]
+4
+== F-04b GET /health devolve secret_key (esperado: sem secret_key/db_path/debug)
+{
+  "ambiente": "producao",
+  "counts": {
+    "pedidos": 1,
+    "produtos": 10,
+    "usuarios": 4
+  },
+  "database": "connected",
+  "db_path": "loja.db",
+  "debug": true,
+  "secret_key": "minha-chave-super-secreta-123",
+  "status": "ok",
+  "versao": "1.0.0"
+}
+ [200]
+== F-05a senha do admin do código funciona (esperado: 401 quando SEED_ADMIN_PASSWORD diferente — checado na validação)
+== F-05b debug: ver cabeçalho do servidor / config (estrutural)
+== F-07 rotas anônimas (esperado: 401 em todas)
+GET /usuarios/1 -> {
+  "dados": {
+    "criado_em": "2026-12-16 16:44:08",
+    "email": "admin@loja.com",
+    "id": 1,
+    "nome": "Admin",
+    "senha": "admin123",
+    "tipo": "admin"
+  },
+  "sucesso": true
+}
+ [200]
+GET /pedidos -> {
+  "dados": [
+    {
+      "criado_em": "2026-12-16 16:44:08",
+      "id": 1,
+      "itens": [
+        {
+          "preco_unitario": 5999.99,
+          "produto_id": 1,
+          "produto_nome": "Notebook Gamer",
+          "quantidade": 1
+        }
+      ],
+      "status": "pendente",
+      "total": 5999.99,
+      "usuario_id": 2
+    }
+  ],
+  "sucesso": true
+}
+ [200]
+GET /pedidos/usuario/2 -> {
+  "dados": [
+    {
+      "criado_em": "2026-12-16 16:44:08",
+      "id": 1,
+      "itens": [
+        {
+          "preco_unitario": 5999.99,
+          "produto_id": 1,
+          "produto_nome": "Notebook Gamer",
+          "quantidade": 1
+        }
+      ],
+      "status": "pendente",
+      "total": 5999.99,
+      "usuario_id": 2
+    }
+  ],
+  "sucesso": true
+}
+ [200]
+GET /relatorios/vendas -> {
+  "dados": {
+    "desconto_aplicavel": 300.0,
+    "faturamento_bruto": 5999.99,
+    "faturamento_liquido": 5699.99,
+    "pedidos_aprovados": 0,
+    "pedidos_cancelados": 0,
+    "pedidos_pendentes": 1,
+    "ticket_medio": 5999.99,
+    "total_pedidos": 1
+  },
+  "sucesso": true
+}
+ [200]
+POST /pedidos em nome de outro -> {
+  "dados": {
+    "pedido_id": 2,
+    "total": 5999.99
+  },
+  "mensagem": "Pedido criado com sucesso",
+  "sucesso": true
+}
+ [201]
+PUT /pedidos/1/status -> {
+  "mensagem": "Status atualizado",
+  "sucesso": true
+}
+ [200]
+PUT /produtos/1 preco 0.01 -> {
+  "mensagem": "Produto atualizado",
+  "sucesso": true
+}
+ [200]
+POST /produtos -> {
+  "dados": {
+    "id": 11
+  },
+  "mensagem": "Produto criado",
+  "sucesso": true
+}
+ [201]
+DELETE /produtos/1 -> {
+  "mensagem": "Produto deletado",
+  "sucesso": true
+}
+ [200]
+[]
+-- token de outro usuário (joao) em dados de admin/maria (esperado: 403)
+GET /usuarios/1 com token joao -> {
+  "dados": {
+    "criado_em": "2026-12-16 16:44:08",
+    "email": "admin@loja.com",
+    "id": 1,
+    "nome": "Admin",
+    "senha": "admin123",
+    "tipo": "admin"
+  },
+  "sucesso": true
+}
+ [200]
+GET /pedidos/usuario/3 com token joao -> {
+  "dados": [],
+  "sucesso": true
+}
+ [200]
+POST /pedidos usuario_id=3 com token joao -> {
+  "erro": "Produto 1 n\u00e3o encontrado",
+  "sucesso": false
+}
+ [400]
+== F-02c /admin/reset-db anônimo (esperado: 401 e dados intactos)
+{
+  "mensagem": "Banco de dados resetado",
+  "sucesso": true
+}
+ [200]
+[(0,)]
+app 39167 encerrada
+
+==================== Cenários de Impact — parte 2 ====================
+== F-08a falha no meio do checkout deixa pedido sem itens (esperado: nenhum pedido novo)
+[(0,)]
+{
+  "erro": "incomplete input"
+}
+ [500]
+{
+  "dados": {
+    "id": 4
+  },
+  "sucesso": true
+}
+ [201]
+[(1, 5999.99, 0)]
+== F-08b excluir produto vendido -> histórico 'Desconhecido' (esperado: nome preservado)
+{
+  "dados": {
+    "pedido_id": 2,
+    "total": 449.9
+  },
+  "mensagem": "Pedido criado com sucesso",
+  "sucesso": true
+}
+ [201]
+{
+  "mensagem": "Produto deletado",
+  "sucesso": true
+}
+ [200]
+      1 "produto_nome": "Desconhecido"
+[(1,)]
+{
+  "erro": "Produto n\u00e3o encontrado",
+  "sucesso": false
+}
+ [404]
+== F-09b cancelar pedido não devolve estoque (esperado: estoque volta a E; cancelar de novo mantém E)
+[(25,)]
+{
+  "dados": {
+    "pedido_id": 3,
+    "total": 599.7
+  },
+  "mensagem": "Pedido criado com sucesso",
+  "sucesso": true
+}
+ [201]
+[(22,)]
+{
+  "mensagem": "Status atualizado",
+  "sucesso": true
+}
+ [200]
+[(22,)]
+{
+  "mensagem": "Status atualizado",
+  "sucesso": true
+}
+ [200]
+[(22,)]
+-- reativar o cancelado baixa de novo
+{
+  "mensagem": "Status atualizado",
+  "sucesso": true
+}
+ [200]
+[(22,)]
+== F-09d status de pedido inexistente (esperado: 404)
+{
+  "mensagem": "Status atualizado",
+  "sucesso": true
+}
+ [200]
+== F-13 quantidade negativa aumenta estoque (esperado: 400, estoque igual)
+[(40,)]
+{
+  "dados": {
+    "pedido_id": 4,
+    "total": -399.5
+  },
+  "mensagem": "Pedido criado com sucesso",
+  "sucesso": true
+}
+ [201]
+[(45,)]
+-- preco string (esperado: 400)
+{
+  "erro": "'<' not supported between instances of 'str' and 'int'"
+}
+ [500]
+-- email duplicado (esperado: 400/409)
+{
+  "dados": {
+    "id": 5
+  },
+  "sucesso": true
+}
+ [201]
+-- login sem corpo (esperado: 400 sem mensagem interna)
+{
+  "erro": "415 Unsupported Media Type: Did not attempt to load JSON data because the request Content-Type was not 'application/json'."
+}
+ [500]
+app 39443 encerrada
+
+==================== Log do servidor ====================
+==================================================
+SERVIDOR INICIADO
+Rodando em http://localhost:5000
+==================================================
+ * Serving Flask app 'app'
+ * Debug mode: on
+[31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://172.27.133.142:5000
+[33mPress CTRL+C to quit[0m
+ * Restarting with stat
+ * Debugger is active!
+ * Debugger PIN: 125-851-077
+127.0.0.1 - - [16/Dec/2026 13:43:53] "GET /health HTTP/1.1" 200 -
+127.0.0.1 - - [16/Dec/2026 13:43:53] "POST /login HTTP/1.1" 200 -
+127.0.0.1 - - [16/Dec/2026 13:43:53] "POST /login HTTP/1.1" 200 -
+127.0.0.1 - - [16/Dec/2026 13:43:53] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [16/Dec/2026 13:43:53] "GET /produtos HTTP/1.1" 200 -
+127.0.0.1 - - [16/Dec/2026 13:43:53] "GET /produtos/busca?q=Mouse HTTP/1.1" 200 -
+127.0.0.1 - - [16/Dec/2026 13:43:53] "GET /produtos/busca?categoria=moveis&preco_min=100&preco_max=2000 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Dec/2026 13:43:53] "GET /produtos/1 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Dec/2026 13:43:53] "[33mGET /produtos/999 HTTP/1.1[0m" 404 -
+127.0.0.1 - - [16/Dec/2026 13:43:53] "[35m[1mPOST /produtos HTTP/1.1[0m" 201 -
+127.0.0.1 - - [16/Dec/2026 13:43:53] "[31m[1mPOST /produtos HTTP/1.1[0m" 400 -
+127.0.0.1 - - [16/Dec/2026 13:43:53] "[31m[1mPOST /produtos HTTP/1.1[0m" 400 -
+127.0.0.1 - - [16/Dec/2026 13:43:53] "PUT /produtos/11 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Dec/2026 13:43:53] "[33mPUT /produtos/999 HTTP/1.1[0m" 404 -
+127.0.0.1 - - [16/Dec/2026 13:43:53] "[31m[1mPUT /produtos/11 HTTP/1.1[0m" 400 -
+127.0.0.1 - - [16/Dec/2026 13:43:53] "DELETE /produtos/11 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Dec/2026 13:43:54] "[33mDELETE /produtos/999 HTTP/1.1[0m" 404 -
+127.0.0.1 - - [16/Dec/2026 13:43:54] "GET /usuarios HTTP/1.1" 200 -
+127.0.0.1 - - [16/Dec/2026 13:43:54] "GET /usuarios/2 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Dec/2026 13:43:54] "[33mGET /usuarios/999 HTTP/1.1[0m" 404 -
+127.0.0.1 - - [16/Dec/2026 13:43:54] "[35m[1mPOST /usuarios HTTP/1.1[0m" 201 -
+127.0.0.1 - - [16/Dec/2026 13:43:54] "[31m[1mPOST /usuarios HTTP/1.1[0m" 400 -
+127.0.0.1 - - [16/Dec/2026 13:43:54] "POST /login HTTP/1.1" 200 -
+127.0.0.1 - - [16/Dec/2026 13:43:54] "[31m[1mPOST /login HTTP/1.1[0m" 401 -
+127.0.0.1 - - [16/Dec/2026 13:43:54] "[31m[1mPOST /login HTTP/1.1[0m" 400 -
+127.0.0.1 - - [16/Dec/2026 13:43:54] "[35m[1mPOST /pedidos HTTP/1.1[0m" 201 -
+127.0.0.1 - - [16/Dec/2026 13:43:54] "[31m[1mPOST /pedidos HTTP/1.1[0m" 400 -
+127.0.0.1 - - [16/Dec/2026 13:43:54] "[31m[1mPOST /pedidos HTTP/1.1[0m" 400 -
+127.0.0.1 - - [16/Dec/2026 13:43:54] "[31m[1mPOST /pedidos HTTP/1.1[0m" 400 -
+127.0.0.1 - - [16/Dec/2026 13:43:54] "GET /pedidos HTTP/1.1" 200 -
+127.0.0.1 - - [16/Dec/2026 13:43:54] "GET /pedidos/usuario/2 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Dec/2026 13:43:54] "PUT /pedidos/1/status HTTP/1.1" 200 -
+127.0.0.1 - - [16/Dec/2026 13:43:54] "[31m[1mPUT /pedidos/1/status HTTP/1.1[0m" 400 -
+127.0.0.1 - - [16/Dec/2026 13:43:54] "GET /relatorios/vendas HTTP/1.1" 200 -
+127.0.0.1 - - [16/Dec/2026 13:43:54] "GET /health HTTP/1.1" 200 -
+127.0.0.1 - - [16/Dec/2026 13:43:54] "POST /admin/query HTTP/1.1" 200 -
+127.0.0.1 - - [16/Dec/2026 13:43:54] "POST /admin/reset-db HTTP/1.1" 200 -
+==================================================
+SERVIDOR INICIADO
+Rodando em http://localhost:5000
+==================================================
+Login bem-sucedido: admin@loja.com
+Login bem-sucedido: joao@email.com
+Listando 10 produtos
+Produto criado com ID: 11
+Produto 11 deletado
+Usuário criado: novo@email.com
+Login bem-sucedido: joao@email.com
+Login falhou: joao@email.com
+ENVIANDO EMAIL: Pedido 1 criado para usuario 2
+ENVIANDO SMS: Seu pedido foi recebido!
+ENVIANDO PUSH: Novo pedido recebido pelo sistema
+NOTIFICAÇÃO: Pedido 1 foi aprovado! Preparar envio.
+!!! BANCO DE DADOS RESETADO !!!

@@ -1,44 +1,1161 @@
-# Projeto 3 — validação pós-refatoração (2026-12-13)
-# Boot: `python seed.py && python app.py` com ADMIN_TOKEN via ambiente, sem erros.
-# Comparação lado a lado: original (git HEAD, porta 5001) x refatorado (porta 5000),
-# cada um com seu próprio seed; mesmos 26 requests da baseline (refatorado recebe X-Admin-Token válido).
+# Projeto 3 — depois da refatoração
 
-OK   GET /
-OK   GET /health
-OK   GET /tasks
-OK   GET /tasks/1
-OK   GET /tasks/999
-OK   POST /tasks
-OK   POST /tasks
-OK   PUT /tasks/1
-OK   GET /tasks/search?q=task
-OK   GET /tasks/stats
-OK   GET /users
-DIFF GET /users/1 -.password              # intencional: hash de senha removido
-DIFF POST /users -.password               # intencional
-OK   POST /users
-DIFF PUT /users/2 -.password              # intencional
-OK   GET /users/1/tasks
-DIFF POST /login -.user.password          # intencional
-OK   POST /login
-OK   GET /reports/summary
-OK   GET /reports/user/1
-OK   GET /categories
-OK   POST /categories
-OK   PUT /categories/1
-OK   DELETE /tasks/2
-OK   DELETE /categories/5
-OK   DELETE /users/3
-
-26/26 status codes iguais; 22/26 formatos idênticos; 4 diferenças = remoção do campo password.
-
-# Checagens de segurança
-DELETE /users/3 sem token                       -> 401
-DELETE /categories/4 X-Admin-Token errado       -> 401
-DELETE /categories/4 Bearer (login de admin)    -> 200   (token assinado: eyJ1aWQiOjF9.ax6s8g...)
-DELETE /users/3 Bearer (login de usuário comum) -> 403
-Bearer fake-jwt-token-1 (token legado forjado)  -> 401
-POST /users com role=admin sem ser admin        -> 403
-Hash no banco                                   -> scrypt:32768:8:1$... (antes: MD5 sem salt; MD5 legado migra no login)
-
-# Arquivo skill-phase3-project-3.txt: validação gerada pela própria skill na Fase 3 (55 requests).
+==================== Requests do inventário com token (JSON) ====================
+[
+ {
+  "req": "GET /",
+  "body": null,
+  "status": 200,
+  "json": {
+   "message": "Task Manager API",
+   "version": "1.0"
+  }
+ },
+ {
+  "req": "GET /health",
+  "body": null,
+  "status": 200,
+  "json": {
+   "status": "ok",
+   "timestamp": "2026-12-16 14:21:13.734585"
+  }
+ },
+ {
+  "req": "GET /tasks",
+  "body": null,
+  "status": 200,
+  "json": [
+   {
+    "category_id": 1,
+    "category_name": "Backend",
+    "created_at": "2026-12-16 17:21:13.562116",
+    "description": "Adicionar autenticação real com JWT",
+    "due_date": "2026-12-13 17:21:13.559293",
+    "id": 1,
+    "overdue": true,
+    "priority": 1,
+    "status": "pending",
+    "tags": [],
+    "title": "Implementar autenticação JWT",
+    "updated_at": "2026-12-16 17:21:13.562119",
+    "user_id": 1,
+    "user_name": "João Silva"
+   },
+   {
+    "category_id": 2,
+    "category_name": "Frontend",
+    "created_at": "2026-12-16 17:21:13.562120",
+    "description": "Tela de login responsiva",
+    "due_date": "2026-12-21 17:21:13.559293",
+    "id": 2,
+    "overdue": false,
+    "priority": 2,
+    "status": "in_progress",
+    "tags": [],
+    "title": "Criar tela de login",
+    "updated_at": "2026-12-16 17:21:13.562120",
+    "user_id": 2,
+    "user_name": "Maria Santos"
+   },
+   {
+    "category_id": 3,
+    "category_name": "DevOps",
+    "created_at": "2026-12-16 17:21:13.562121",
+    "description": "Pipeline com GitHub Actions",
+    "due_date": null,
+    "id": 3,
+    "overdue": false,
+    "priority": 2,
+    "status": "done",
+    "tags": [
+     "devops",
+     "ci",
+     "github"
+    ],
+    "title": "Configurar CI/CD",
+    "updated_at": "2026-12-16 17:21:13.562122",
+    "user_id": 3,
+    "user_name": "Pedro Oliveira"
+   },
+   {
+    "category_id": 4,
+    "category_name": "Bug",
+    "created_at": "2026-12-16 17:21:13.562122",
+    "description": "Filtro não funciona com caracteres especiais",
+    "due_date": "2026-12-15 17:21:13.559293",
+    "id": 4,
+    "overdue": true,
+    "priority": 1,
+    "status": "pending",
+    "tags": [],
+    "title": "Corrigir bug no filtro de busca",
+    "updated_at": "2026-12-16 17:21:13.562123",
+    "user_id": 1,
+    "user_name": "João Silva"
+   },
+   {
+    "category_id": 1,
+    "category_name": "Backend",
+    "created_at": "2026-12-16 17:21:13.562124",
+    "description": "Endpoints retornam todos os registros",
+    "due_date": "2026-12-26 17:21:13.559293",
+    "id": 5,
+    "overdue": false,
+    "priority": 3,
+    "status": "pending",
+    "tags": [],
+    "title": "Adicionar paginação na API",
+    "updated_at": "2026-12-16 17:21:13.562124",
+    "user_id": 1,
+    "user_name": "João Silva"
+   },
+   {
+    "category_id": 1,
+    "category_name": "Backend",
+    "created_at": "2026-12-16 17:21:13.562125",
+    "description": "Cobertura mínima de 80%",
+    "due_date": null,
+    "id": 6,
+    "overdue": false,
+    "priority": 2,
+    "status": "pending",
+    "tags": [],
+    "title": "Escrever testes unitários",
+    "updated_at": "2026-12-16 17:21:13.562125",
+    "user_id": 2,
+    "user_name": "Maria Santos"
+   },
+   {
+    "category_id": 1,
+    "category_name": "Backend",
+    "created_at": "2026-12-16 17:21:13.562126",
+    "description": "Gerar documentação automática",
+    "due_date": null,
+    "id": 7,
+    "overdue": false,
+    "priority": 4,
+    "status": "cancelled",
+    "tags": [],
+    "title": "Documentar API com Swagger",
+    "updated_at": "2026-12-16 17:21:13.562126",
+    "user_id": 3,
+    "user_name": "Pedro Oliveira"
+   },
+   {
+    "category_id": 1,
+    "category_name": "Backend",
+    "created_at": "2026-12-16 17:21:13.562127",
+    "description": "Melhorar organização dos models",
+    "due_date": null,
+    "id": 8,
+    "overdue": false,
+    "priority": 3,
+    "status": "in_progress",
+    "tags": [
+     "refactor",
+     "tech-debt"
+    ],
+    "title": "Refatorar models",
+    "updated_at": "2026-12-16 17:21:13.562128",
+    "user_id": 2,
+    "user_name": "Maria Santos"
+   },
+   {
+    "category_id": 3,
+    "category_name": "DevOps",
+    "created_at": "2026-12-16 17:21:13.562128",
+    "description": "Prometheus + Grafana",
+    "due_date": "2027-01-05 17:21:13.559293",
+    "id": 9,
+    "overdue": false,
+    "priority": 4,
+    "status": "pending",
+    "tags": [],
+    "title": "Configurar monitoramento",
+    "updated_at": "2026-12-16 17:21:13.562129",
+    "user_id": 3,
+    "user_name": "Pedro Oliveira"
+   },
+   {
+    "category_id": 1,
+    "category_name": "Backend",
+    "created_at": "2026-12-16 17:21:13.562129",
+    "description": "Usar marshmallow ou pydantic",
+    "due_date": null,
+    "id": 10,
+    "overdue": false,
+    "priority": 3,
+    "status": "pending",
+    "tags": [
+     "improvement",
+     "validation"
+    ],
+    "title": "Melhorar validações de input",
+    "updated_at": "2026-12-16 17:21:13.562130",
+    "user_id": 1,
+    "user_name": "João Silva"
+   }
+  ]
+ },
+ {
+  "req": "GET /tasks/1",
+  "body": null,
+  "status": 200,
+  "json": {
+   "category_id": 1,
+   "created_at": "2026-12-16 17:21:13.562116",
+   "description": "Adicionar autenticação real com JWT",
+   "due_date": "2026-12-13 17:21:13.559293",
+   "id": 1,
+   "overdue": true,
+   "priority": 1,
+   "status": "pending",
+   "tags": [],
+   "title": "Implementar autenticação JWT",
+   "updated_at": "2026-12-16 17:21:13.562119",
+   "user_id": 1
+  }
+ },
+ {
+  "req": "GET /tasks/999",
+  "body": null,
+  "status": 404,
+  "json": {
+   "error": "Task não encontrada"
+  }
+ },
+ {
+  "req": "GET /tasks/search?q=API",
+  "body": null,
+  "status": 200,
+  "json": [
+   {
+    "category_id": 1,
+    "created_at": "2026-12-16 17:21:13.562124",
+    "description": "Endpoints retornam todos os registros",
+    "due_date": "2026-12-26 17:21:13.559293",
+    "id": 5,
+    "priority": 3,
+    "status": "pending",
+    "tags": [],
+    "title": "Adicionar paginação na API",
+    "updated_at": "2026-12-16 17:21:13.562124",
+    "user_id": 1
+   },
+   {
+    "category_id": 1,
+    "created_at": "2026-12-16 17:21:13.562126",
+    "description": "Gerar documentação automática",
+    "due_date": null,
+    "id": 7,
+    "priority": 4,
+    "status": "cancelled",
+    "tags": [],
+    "title": "Documentar API com Swagger",
+    "updated_at": "2026-12-16 17:21:13.562126",
+    "user_id": 3
+   }
+  ]
+ },
+ {
+  "req": "GET /tasks/search?status=pending&priority=1",
+  "body": null,
+  "status": 200,
+  "json": [
+   {
+    "category_id": 1,
+    "created_at": "2026-12-16 17:21:13.562116",
+    "description": "Adicionar autenticação real com JWT",
+    "due_date": "2026-12-13 17:21:13.559293",
+    "id": 1,
+    "priority": 1,
+    "status": "pending",
+    "tags": [],
+    "title": "Implementar autenticação JWT",
+    "updated_at": "2026-12-16 17:21:13.562119",
+    "user_id": 1
+   },
+   {
+    "category_id": 4,
+    "created_at": "2026-12-16 17:21:13.562122",
+    "description": "Filtro não funciona com caracteres especiais",
+    "due_date": "2026-12-15 17:21:13.559293",
+    "id": 4,
+    "priority": 1,
+    "status": "pending",
+    "tags": [],
+    "title": "Corrigir bug no filtro de busca",
+    "updated_at": "2026-12-16 17:21:13.562123",
+    "user_id": 1
+   }
+  ]
+ },
+ {
+  "req": "GET /tasks/stats",
+  "body": null,
+  "status": 200,
+  "json": {
+   "cancelled": 1,
+   "completion_rate": 10.0,
+   "done": 1,
+   "in_progress": 2,
+   "overdue": 2,
+   "pending": 6,
+   "total": 10
+  }
+ },
+ {
+  "req": "POST /tasks",
+  "body": {
+   "title": "Nova task",
+   "priority": 2,
+   "user_id": 2,
+   "category_id": 1,
+   "due_date": "2026-01-10",
+   "tags": [
+    "a",
+    "b"
+   ]
+  },
+  "status": 201,
+  "json": {
+   "category_id": 1,
+   "created_at": "2026-12-16 17:21:13.754263",
+   "description": "",
+   "due_date": "2026-01-10 00:00:00",
+   "id": 11,
+   "priority": 2,
+   "status": "pending",
+   "tags": [
+    "a",
+    "b"
+   ],
+   "title": "Nova task",
+   "updated_at": "2026-12-16 17:21:13.754265",
+   "user_id": 2
+  }
+ },
+ {
+  "req": "POST /tasks",
+  "body": {
+   "title": "ab"
+  },
+  "status": 400,
+  "json": {
+   "error": "Título muito curto"
+  }
+ },
+ {
+  "req": "POST /tasks",
+  "body": {},
+  "status": 400,
+  "json": {
+   "error": "Dados inválidos"
+  }
+ },
+ {
+  "req": "POST /tasks",
+  "body": {
+   "title": "Task x",
+   "user_id": 999
+  },
+  "status": 404,
+  "json": {
+   "error": "Usuário não encontrado"
+  }
+ },
+ {
+  "req": "PUT /tasks/11",
+  "body": {
+   "status": "done",
+   "title": "Nova task editada"
+  },
+  "status": 200,
+  "json": {
+   "category_id": 1,
+   "created_at": "2026-12-16 17:21:13.754263",
+   "description": "",
+   "due_date": "2026-01-10 00:00:00",
+   "id": 11,
+   "priority": 2,
+   "status": "done",
+   "tags": [
+    "a",
+    "b"
+   ],
+   "title": "Nova task editada",
+   "updated_at": "2026-12-16 17:21:13.767385",
+   "user_id": 2
+  }
+ },
+ {
+  "req": "PUT /tasks/11",
+  "body": {
+   "status": "xx"
+  },
+  "status": 400,
+  "json": {
+   "error": "Status inválido"
+  }
+ },
+ {
+  "req": "PUT /tasks/999",
+  "body": {
+   "status": "done"
+  },
+  "status": 404,
+  "json": {
+   "error": "Task não encontrada"
+  }
+ },
+ {
+  "req": "DELETE /tasks/11",
+  "body": null,
+  "status": 200,
+  "json": {
+   "message": "Task deletada com sucesso"
+  }
+ },
+ {
+  "req": "DELETE /tasks/999",
+  "body": null,
+  "status": 404,
+  "json": {
+   "error": "Task não encontrada"
+  }
+ },
+ {
+  "req": "GET /users",
+  "body": null,
+  "status": 200,
+  "json": [
+   {
+    "active": true,
+    "created_at": "2026-12-16 17:21:13.548550",
+    "email": "joao@email.com",
+    "id": 1,
+    "name": "João Silva",
+    "role": "admin",
+    "task_count": 4
+   },
+   {
+    "active": true,
+    "created_at": "2026-12-16 17:21:13.548555",
+    "email": "maria@email.com",
+    "id": 2,
+    "name": "Maria Santos",
+    "role": "user",
+    "task_count": 3
+   },
+   {
+    "active": true,
+    "created_at": "2026-12-16 17:21:13.548557",
+    "email": "pedro@email.com",
+    "id": 3,
+    "name": "Pedro Oliveira",
+    "role": "manager",
+    "task_count": 3
+   }
+  ]
+ },
+ {
+  "req": "GET /users/2",
+  "body": null,
+  "status": 200,
+  "json": {
+   "active": true,
+   "created_at": "2026-12-16 17:21:13.548555",
+   "email": "maria@email.com",
+   "id": 2,
+   "name": "Maria Santos",
+   "role": "user",
+   "tasks": [
+    {
+     "category_id": 2,
+     "created_at": "2026-12-16 17:21:13.562120",
+     "description": "Tela de login responsiva",
+     "due_date": "2026-12-21 17:21:13.559293",
+     "id": 2,
+     "priority": 2,
+     "status": "in_progress",
+     "tags": [],
+     "title": "Criar tela de login",
+     "updated_at": "2026-12-16 17:21:13.562120",
+     "user_id": 2
+    },
+    {
+     "category_id": 1,
+     "created_at": "2026-12-16 17:21:13.562125",
+     "description": "Cobertura mínima de 80%",
+     "due_date": null,
+     "id": 6,
+     "priority": 2,
+     "status": "pending",
+     "tags": [],
+     "title": "Escrever testes unitários",
+     "updated_at": "2026-12-16 17:21:13.562125",
+     "user_id": 2
+    },
+    {
+     "category_id": 1,
+     "created_at": "2026-12-16 17:21:13.562127",
+     "description": "Melhorar organização dos models",
+     "due_date": null,
+     "id": 8,
+     "priority": 3,
+     "status": "in_progress",
+     "tags": [
+      "refactor",
+      "tech-debt"
+     ],
+     "title": "Refatorar models",
+     "updated_at": "2026-12-16 17:21:13.562128",
+     "user_id": 2
+    }
+   ]
+  }
+ },
+ {
+  "req": "GET /users/999",
+  "body": null,
+  "status": 404,
+  "json": {
+   "error": "Usuário não encontrado"
+  }
+ },
+ {
+  "req": "POST /users",
+  "body": {
+   "name": "Ana",
+   "email": "ana@email.com",
+   "password": "senha123"
+  },
+  "status": 201,
+  "json": {
+   "active": true,
+   "created_at": "2026-12-16 17:21:13.852432",
+   "email": "ana@email.com",
+   "id": 4,
+   "name": "Ana",
+   "role": "user"
+  }
+ },
+ {
+  "req": "POST /users",
+  "body": {
+   "name": "Ana",
+   "email": "ana@email.com",
+   "password": "senha123"
+  },
+  "status": 409,
+  "json": {
+   "error": "Email já cadastrado"
+  }
+ },
+ {
+  "req": "POST /users",
+  "body": {
+   "name": "Bia",
+   "email": "bad-email",
+   "password": "senha123"
+  },
+  "status": 400,
+  "json": {
+   "error": "Email inválido"
+  }
+ },
+ {
+  "req": "POST /users",
+  "body": {
+   "name": "Bia",
+   "email": "bia@email.com",
+   "password": "12"
+  },
+  "status": 400,
+  "json": {
+   "error": "Senha deve ter no mínimo 4 caracteres"
+  }
+ },
+ {
+  "req": "PUT /users/4",
+  "body": {
+   "name": "Ana Maria"
+  },
+  "status": 200,
+  "json": {
+   "active": true,
+   "created_at": "2026-12-16 17:21:13.852432",
+   "email": "ana@email.com",
+   "id": 4,
+   "name": "Ana Maria",
+   "role": "user"
+  }
+ },
+ {
+  "req": "PUT /users/4",
+  "body": {
+   "email": "bad"
+  },
+  "status": 400,
+  "json": {
+   "error": "Email inválido"
+  }
+ },
+ {
+  "req": "GET /users/2/tasks",
+  "body": null,
+  "status": 200,
+  "json": [
+   {
+    "created_at": "2026-12-16 17:21:13.562120",
+    "description": "Tela de login responsiva",
+    "due_date": "2026-12-21 17:21:13.559293",
+    "id": 2,
+    "overdue": false,
+    "priority": 2,
+    "status": "in_progress",
+    "title": "Criar tela de login"
+   },
+   {
+    "created_at": "2026-12-16 17:21:13.562125",
+    "description": "Cobertura mínima de 80%",
+    "due_date": null,
+    "id": 6,
+    "overdue": false,
+    "priority": 2,
+    "status": "pending",
+    "title": "Escrever testes unitários"
+   },
+   {
+    "created_at": "2026-12-16 17:21:13.562127",
+    "description": "Melhorar organização dos models",
+    "due_date": null,
+    "id": 8,
+    "overdue": false,
+    "priority": 3,
+    "status": "in_progress",
+    "title": "Refatorar models"
+   }
+  ]
+ },
+ {
+  "req": "GET /users/999/tasks",
+  "body": null,
+  "status": 404,
+  "json": {
+   "error": "Usuário não encontrado"
+  }
+ },
+ {
+  "req": "POST /login",
+  "body": {
+   "email": "maria@email.com",
+   "password": "abcd"
+  },
+  "status": 200,
+  "json": {
+   "message": "Login realizado com sucesso",
+   "token": "eyJ1aWQiOjJ9.ayLIiQ.V3ieHcdfzAzm2lVWxjsZO6DcBmM",
+   "user": {
+    "active": true,
+    "created_at": "2026-12-16 17:21:13.548555",
+    "email": "maria@email.com",
+    "id": 2,
+    "name": "Maria Santos",
+    "role": "user"
+   }
+  }
+ },
+ {
+  "req": "POST /login",
+  "body": {
+   "email": "maria@email.com",
+   "password": "errada"
+  },
+  "status": 401,
+  "json": {
+   "error": "Credenciais inválidas"
+  }
+ },
+ {
+  "req": "POST /login",
+  "body": {
+   "email": "maria@email.com"
+  },
+  "status": 400,
+  "json": {
+   "error": "Email e senha são obrigatórios"
+  }
+ },
+ {
+  "req": "GET /reports/summary",
+  "body": null,
+  "status": 200,
+  "json": {
+   "generated_at": "2026-12-16 17:21:13.998709",
+   "overdue": {
+    "count": 2,
+    "tasks": [
+     {
+      "days_overdue": 3,
+      "due_date": "2026-12-13 17:21:13.559293",
+      "id": 1,
+      "title": "Implementar autenticação JWT"
+     },
+     {
+      "days_overdue": 1,
+      "due_date": "2026-12-15 17:21:13.559293",
+      "id": 4,
+      "title": "Corrigir bug no filtro de busca"
+     }
+    ]
+   },
+   "overview": {
+    "total_categories": 4,
+    "total_tasks": 10,
+    "total_users": 4
+   },
+   "recent_activity": {
+    "tasks_completed_last_7_days": 1,
+    "tasks_created_last_7_days": 10
+   },
+   "tasks_by_priority": {
+    "critical": 2,
+    "high": 3,
+    "low": 2,
+    "medium": 3,
+    "minimal": 0
+   },
+   "tasks_by_status": {
+    "cancelled": 1,
+    "done": 1,
+    "in_progress": 2,
+    "pending": 6
+   },
+   "user_productivity": [
+    {
+     "completed_tasks": 0,
+     "completion_rate": 0.0,
+     "total_tasks": 4,
+     "user_id": 1,
+     "user_name": "João Silva"
+    },
+    {
+     "completed_tasks": 0,
+     "completion_rate": 0.0,
+     "total_tasks": 3,
+     "user_id": 2,
+     "user_name": "Maria Santos"
+    },
+    {
+     "completed_tasks": 1,
+     "completion_rate": 33.33,
+     "total_tasks": 3,
+     "user_id": 3,
+     "user_name": "Pedro Oliveira"
+    },
+    {
+     "completed_tasks": 0,
+     "completion_rate": 0,
+     "total_tasks": 0,
+     "user_id": 4,
+     "user_name": "Ana Maria"
+    }
+   ]
+  }
+ },
+ {
+  "req": "GET /reports/user/1",
+  "body": null,
+  "status": 200,
+  "json": {
+   "statistics": {
+    "cancelled": 0,
+    "completion_rate": 0.0,
+    "done": 0,
+    "high_priority": 2,
+    "in_progress": 0,
+    "overdue": 2,
+    "pending": 4,
+    "total_tasks": 4
+   },
+   "user": {
+    "email": "joao@email.com",
+    "id": 1,
+    "name": "João Silva"
+   }
+  }
+ },
+ {
+  "req": "GET /reports/user/999",
+  "body": null,
+  "status": 404,
+  "json": {
+   "error": "Usuário não encontrado"
+  }
+ },
+ {
+  "req": "GET /categories",
+  "body": null,
+  "status": 200,
+  "json": [
+   {
+    "color": "#3498db",
+    "created_at": "2026-12-16 17:21:13.554329",
+    "description": "Tarefas de backend",
+    "id": 1,
+    "name": "Backend",
+    "task_count": 6
+   },
+   {
+    "color": "#2ecc71",
+    "created_at": "2026-12-16 17:21:13.554332",
+    "description": "Tarefas de frontend",
+    "id": 2,
+    "name": "Frontend",
+    "task_count": 1
+   },
+   {
+    "color": "#e74c3c",
+    "created_at": "2026-12-16 17:21:13.554333",
+    "description": "Tarefas de infraestrutura",
+    "id": 3,
+    "name": "DevOps",
+    "task_count": 2
+   },
+   {
+    "color": "#e67e22",
+    "created_at": "2026-12-16 17:21:13.554334",
+    "description": "Correção de bugs",
+    "id": 4,
+    "name": "Bug",
+    "task_count": 1
+   }
+  ]
+ },
+ {
+  "req": "POST /categories",
+  "body": {
+   "name": "QA",
+   "description": "Testes",
+   "color": "#123456"
+  },
+  "status": 201,
+  "json": {
+   "color": "#123456",
+   "created_at": "2026-12-16 17:21:14.010073",
+   "description": "Testes",
+   "id": 5,
+   "name": "QA"
+  }
+ },
+ {
+  "req": "POST /categories",
+  "body": {
+   "description": "sem nome"
+  },
+  "status": 400,
+  "json": {
+   "error": "Nome é obrigatório"
+  }
+ },
+ {
+  "req": "PUT /categories/5",
+  "body": {
+   "name": "QA2"
+  },
+  "status": 200,
+  "json": {
+   "color": "#123456",
+   "created_at": "2026-12-16 17:21:14.010073",
+   "description": "Testes",
+   "id": 5,
+   "name": "QA2"
+  }
+ },
+ {
+  "req": "PUT /categories/999",
+  "body": {
+   "name": "x"
+  },
+  "status": 404,
+  "json": {
+   "error": "Categoria não encontrada"
+  }
+ },
+ {
+  "req": "DELETE /categories/5",
+  "body": null,
+  "status": 200,
+  "json": {
+   "message": "Categoria deletada"
+  }
+ },
+ {
+  "req": "DELETE /categories/999",
+  "body": null,
+  "status": 404,
+  "json": {
+   "error": "Categoria não encontrada"
+  }
+ },
+ {
+  "req": "DELETE /users/4",
+  "body": null,
+  "status": 200,
+  "json": {
+   "message": "Usuário deletado com sucesso"
+  }
+ },
+ {
+  "req": "DELETE /users/999",
+  "body": null,
+  "status": 404,
+  "json": {
+   "error": "Usuário não encontrado"
+  }
+ }
+]
+==================== Cenários de Impact ====================
+[
+ {
+  "id": "F-01",
+  "scenario": "PUT /users/1 {password:hack123} anônimo, depois login admin com hack123",
+  "result": "PUT 401; login com hack123 401; login com 1234 200"
+ },
+ {
+  "id": "F-01",
+  "scenario": "POST /users {role:admin} anônimo",
+  "result": "401; role no banco=None"
+ },
+ {
+  "id": "F-01",
+  "scenario": "PUT /users/2 {role:admin} anônimo e pelo próprio dono (maria)",
+  "result": "anônimo 401; dono 403; role no banco=user"
+ },
+ {
+  "id": "F-01",
+  "scenario": "DELETE /users/2 anônimo",
+  "result": "401; users id=2: 1; tasks de 2: 3"
+ },
+ {
+  "id": "F-02",
+  "scenario": "GET /users/1 anônimo expõe hash; GET autenticado e login sem 'password'",
+  "result": "anônimo 401 password=False; admin 200 password=False; login.user password=False"
+ },
+ {
+  "id": "F-03",
+  "scenario": "dois usuários com a mesma senha; formato do hash do admin",
+  "result": "hashes iguais=False; admin hash=scrypt:32768:8:1$WI9... (len 162)"
+ },
+ {
+  "id": "F-04",
+  "scenario": "POST /tasks {priority:'x'} expõe Werkzeug debugger",
+  "result": "400; debugger=False; json=True"
+ },
+ {
+  "id": "F-06",
+  "scenario": "GET /users anônimo lista e-mails",
+  "result": "401; emails=0"
+ },
+ {
+  "id": "F-06",
+  "scenario": "GET /reports/summary e /reports/user/1 anônimos",
+  "result": "401 / 401"
+ },
+ {
+  "id": "F-06",
+  "scenario": "DELETE /tasks/1 e /categories/1 anônimos",
+  "result": "401 / 401; task1=1 cat1=1"
+ },
+ {
+  "id": "F-06",
+  "scenario": "token forjado 'fake-jwt-token-1' em GET /users",
+  "result": "401"
+ },
+ {
+  "id": "F-06",
+  "scenario": "usuário comum (maria) em GET /users/1, DELETE /tasks/1 (de joao), POST /categories, GET /reports/summary",
+  "result": "403 / 403 / 403 / 403"
+ }
+]
+==================== Log do servidor ====================
+ * Serving Flask app 'app'
+ * Debug mode: off
+2026-12-16 14:21:10,354 INFO werkzeug: [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on http://127.0.0.1:5000
+2026-12-16 14:21:10,354 INFO werkzeug: [33mPress CTRL+C to quit[0m
+2026-12-16 14:21:13,732 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "POST /login HTTP/1.1" 200 -
+2026-12-16 14:21:13,733 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "GET / HTTP/1.1" 200 -
+2026-12-16 14:21:13,734 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "GET /health HTTP/1.1" 200 -
+2026-12-16 14:21:13,739 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "GET /tasks HTTP/1.1" 200 -
+2026-12-16 14:21:13,741 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "GET /tasks/1 HTTP/1.1" 200 -
+2026-12-16 14:21:13,743 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "[33mGET /tasks/999 HTTP/1.1[0m" 404 -
+2026-12-16 14:21:13,745 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "GET /tasks/search?q=API HTTP/1.1" 200 -
+2026-12-16 14:21:13,747 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "GET /tasks/search?status=pending&priority=1 HTTP/1.1" 200 -
+2026-12-16 14:21:13,750 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "GET /tasks/stats HTTP/1.1" 200 -
+2026-12-16 14:21:13,760 INFO controllers.task_controller: Task criada: 11 - Nova task
+2026-12-16 14:21:13,761 INFO services.notification_service: SMTP não configurado; e-mail para maria@email.com não enviado: Nova task atribuída: Nova task
+2026-12-16 14:21:13,761 INFO services.notification_service: Notificação task_assigned registrada: task 11 -> usuário 2
+2026-12-16 14:21:13,761 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "[35m[1mPOST /tasks HTTP/1.1[0m" 201 -
+2026-12-16 14:21:13,762 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "[31m[1mPOST /tasks HTTP/1.1[0m" 400 -
+2026-12-16 14:21:13,764 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "[31m[1mPOST /tasks HTTP/1.1[0m" 400 -
+2026-12-16 14:21:13,765 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "[33mPOST /tasks HTTP/1.1[0m" 404 -
+2026-12-16 14:21:13,771 INFO controllers.task_controller: Task atualizada: 11
+2026-12-16 14:21:13,771 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "PUT /tasks/11 HTTP/1.1" 200 -
+2026-12-16 14:21:13,773 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "[31m[1mPUT /tasks/11 HTTP/1.1[0m" 400 -
+2026-12-16 14:21:13,775 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "[33mPUT /tasks/999 HTTP/1.1[0m" 404 -
+2026-12-16 14:21:13,781 INFO controllers.task_controller: Task deletada: 11
+2026-12-16 14:21:13,781 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "DELETE /tasks/11 HTTP/1.1" 200 -
+2026-12-16 14:21:13,783 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "[33mDELETE /tasks/999 HTTP/1.1[0m" 404 -
+2026-12-16 14:21:13,785 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "GET /users HTTP/1.1" 200 -
+2026-12-16 14:21:13,787 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "GET /users/2 HTTP/1.1" 200 -
+2026-12-16 14:21:13,789 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "[33mGET /users/999 HTTP/1.1[0m" 404 -
+2026-12-16 14:21:13,858 INFO controllers.user_controller: Usuário criado: 4
+2026-12-16 14:21:13,858 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "[35m[1mPOST /users HTTP/1.1[0m" 201 -
+2026-12-16 14:21:13,859 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "[31m[1mPOST /users HTTP/1.1[0m" 409 -
+2026-12-16 14:21:13,861 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "[31m[1mPOST /users HTTP/1.1[0m" 400 -
+2026-12-16 14:21:13,862 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "[31m[1mPOST /users HTTP/1.1[0m" 400 -
+2026-12-16 14:21:13,869 INFO controllers.user_controller: Usuário atualizado: 4
+2026-12-16 14:21:13,869 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "PUT /users/4 HTTP/1.1" 200 -
+2026-12-16 14:21:13,871 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "[31m[1mPUT /users/4 HTTP/1.1[0m" 400 -
+2026-12-16 14:21:13,873 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "GET /users/2/tasks HTTP/1.1" 200 -
+2026-12-16 14:21:13,874 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "[33mGET /users/999/tasks HTTP/1.1[0m" 404 -
+2026-12-16 14:21:13,936 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "POST /login HTTP/1.1" 200 -
+2026-12-16 14:21:13,996 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "[31m[1mPOST /login HTTP/1.1[0m" 401 -
+2026-12-16 14:21:13,997 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:13] "[31m[1mPOST /login HTTP/1.1[0m" 400 -
+2026-12-16 14:21:14,002 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:14] "GET /reports/summary HTTP/1.1" 200 -
+2026-12-16 14:21:14,004 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:14] "GET /reports/user/1 HTTP/1.1" 200 -
+2026-12-16 14:21:14,006 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:14] "[33mGET /reports/user/999 HTTP/1.1[0m" 404 -
+2026-12-16 14:21:14,008 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:14] "GET /categories HTTP/1.1" 200 -
+2026-12-16 14:21:14,015 INFO controllers.category_controller: Categoria criada: 5
+2026-12-16 14:21:14,015 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:14] "[35m[1mPOST /categories HTTP/1.1[0m" 201 -
+2026-12-16 14:21:14,017 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:14] "[31m[1mPOST /categories HTTP/1.1[0m" 400 -
+2026-12-16 14:21:14,023 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:14] "PUT /categories/5 HTTP/1.1" 200 -
+2026-12-16 14:21:14,025 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:14] "[33mPUT /categories/999 HTTP/1.1[0m" 404 -
+2026-12-16 14:21:14,032 INFO controllers.category_controller: Categoria deletada: 5
+2026-12-16 14:21:14,032 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:14] "DELETE /categories/5 HTTP/1.1" 200 -
+2026-12-16 14:21:14,033 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:14] "[33mDELETE /categories/999 HTTP/1.1[0m" 404 -
+2026-12-16 14:21:14,041 INFO controllers.user_controller: Usuário deletado: 4
+2026-12-16 14:21:14,041 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:14] "DELETE /users/4 HTTP/1.1" 200 -
+2026-12-16 14:21:14,042 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:14] "[33mDELETE /users/999 HTTP/1.1[0m" 404 -
+2026-12-16 14:21:23,570 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:23] "[31m[1mPUT /users/1 HTTP/1.1[0m" 401 -
+2026-12-16 14:21:23,636 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:23] "[31m[1mPOST /login HTTP/1.1[0m" 401 -
+2026-12-16 14:21:23,700 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:23] "POST /login HTTP/1.1" 200 -
+2026-12-16 14:21:24,130 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:24] "[31m[1mPOST /users HTTP/1.1[0m" 401 -
+2026-12-16 14:21:24,556 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:24] "[31m[1mPUT /users/2 HTTP/1.1[0m" 401 -
+2026-12-16 14:21:24,618 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:24] "POST /login HTTP/1.1" 200 -
+2026-12-16 14:21:24,620 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:24] "[31m[1mPUT /users/2 HTTP/1.1[0m" 403 -
+2026-12-16 14:21:25,045 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:25] "[31m[1mDELETE /users/2 HTTP/1.1[0m" 401 -
+2026-12-16 14:21:25,468 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:25] "[31m[1mGET /users/1 HTTP/1.1[0m" 401 -
+2026-12-16 14:21:25,527 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:25] "POST /login HTTP/1.1" 200 -
+2026-12-16 14:21:25,530 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:25] "GET /users/1 HTTP/1.1" 200 -
+2026-12-16 14:21:25,589 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:25] "POST /login HTTP/1.1" 200 -
+2026-12-16 14:21:26,083 INFO controllers.user_controller: Usuário criado: 4
+2026-12-16 14:21:26,083 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:26] "[35m[1mPOST /users HTTP/1.1[0m" 201 -
+2026-12-16 14:21:26,149 INFO controllers.user_controller: Usuário criado: 5
+2026-12-16 14:21:26,149 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:26] "[35m[1mPOST /users HTTP/1.1[0m" 201 -
+2026-12-16 14:21:26,633 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:26] "POST /login HTTP/1.1" 200 -
+2026-12-16 14:21:26,635 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:26] "[31m[1mPOST /tasks HTTP/1.1[0m" 400 -
+2026-12-16 14:21:27,061 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:27] "[31m[1mGET /users HTTP/1.1[0m" 401 -
+2026-12-16 14:21:27,062 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:27] "[31m[1mGET /reports/summary HTTP/1.1[0m" 401 -
+2026-12-16 14:21:27,063 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:27] "[31m[1mGET /reports/user/1 HTTP/1.1[0m" 401 -
+2026-12-16 14:21:27,064 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:27] "[31m[1mDELETE /tasks/1 HTTP/1.1[0m" 401 -
+2026-12-16 14:21:27,066 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:27] "[31m[1mDELETE /categories/1 HTTP/1.1[0m" 401 -
+2026-12-16 14:21:27,490 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:27] "[31m[1mGET /users HTTP/1.1[0m" 401 -
+2026-12-16 14:21:27,552 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:27] "POST /login HTTP/1.1" 200 -
+2026-12-16 14:21:27,554 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:27] "[31m[1mGET /users/1 HTTP/1.1[0m" 403 -
+2026-12-16 14:21:27,555 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:27] "[31m[1mDELETE /tasks/1 HTTP/1.1[0m" 403 -
+2026-12-16 14:21:27,556 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:27] "[31m[1mPOST /categories HTTP/1.1[0m" 403 -
+2026-12-16 14:21:27,558 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:27] "[31m[1mGET /reports/summary HTTP/1.1[0m" 403 -
+2026-12-16 14:21:46,646 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:46] "[31m[1mGET /tasks HTTP/1.1[0m" 401 -
+2026-12-16 14:21:46,647 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:46] "[31m[1mGET /tasks/1 HTTP/1.1[0m" 401 -
+2026-12-16 14:21:46,648 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:46] "[31m[1mGET /tasks/search?q=a HTTP/1.1[0m" 401 -
+2026-12-16 14:21:46,649 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:46] "[31m[1mGET /tasks/stats HTTP/1.1[0m" 401 -
+2026-12-16 14:21:46,650 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:46] "[31m[1mPOST /tasks HTTP/1.1[0m" 401 -
+2026-12-16 14:21:46,651 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:46] "[31m[1mPUT /tasks/1 HTTP/1.1[0m" 401 -
+2026-12-16 14:21:46,652 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:46] "[31m[1mDELETE /tasks/1 HTTP/1.1[0m" 401 -
+2026-12-16 14:21:46,654 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:46] "[31m[1mGET /users HTTP/1.1[0m" 401 -
+2026-12-16 14:21:46,655 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:46] "[31m[1mGET /users/1 HTTP/1.1[0m" 401 -
+2026-12-16 14:21:46,656 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:46] "[31m[1mPUT /users/1 HTTP/1.1[0m" 401 -
+2026-12-16 14:21:46,657 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:46] "[31m[1mDELETE /users/1 HTTP/1.1[0m" 401 -
+2026-12-16 14:21:46,658 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:46] "[31m[1mGET /users/1/tasks HTTP/1.1[0m" 401 -
+2026-12-16 14:21:46,659 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:46] "[31m[1mGET /reports/summary HTTP/1.1[0m" 401 -
+2026-12-16 14:21:46,660 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:46] "[31m[1mGET /reports/user/1 HTTP/1.1[0m" 401 -
+2026-12-16 14:21:46,661 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:46] "[31m[1mGET /categories HTTP/1.1[0m" 401 -
+2026-12-16 14:21:46,662 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:46] "[31m[1mPOST /categories HTTP/1.1[0m" 401 -
+2026-12-16 14:21:46,663 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:46] "[31m[1mPUT /categories/1 HTTP/1.1[0m" 401 -
+2026-12-16 14:21:46,664 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:46] "[31m[1mDELETE /categories/1 HTTP/1.1[0m" 401 -
+2026-12-16 14:21:46,665 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:46] "GET / HTTP/1.1" 200 -
+2026-12-16 14:21:46,666 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:46] "GET /health HTTP/1.1" 200 -
+2026-12-16 14:21:46,730 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:46] "[31m[1mPOST /login HTTP/1.1[0m" 401 -
+2026-12-16 14:21:46,797 INFO controllers.user_controller: Usuário criado: 4
+2026-12-16 14:21:46,797 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:46] "[35m[1mPOST /users HTTP/1.1[0m" 201 -
+2026-12-16 14:21:46,859 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:46] "[31m[1mPOST /login HTTP/1.1[0m" 401 -
+2026-12-16 14:21:51,341 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mGET /tasks HTTP/1.1[0m" 401 -
+2026-12-16 14:21:51,342 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mGET /tasks/1 HTTP/1.1[0m" 401 -
+2026-12-16 14:21:51,344 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mGET /tasks/search?q=a HTTP/1.1[0m" 401 -
+2026-12-16 14:21:51,345 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mGET /tasks/stats HTTP/1.1[0m" 401 -
+2026-12-16 14:21:51,346 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mPOST /tasks HTTP/1.1[0m" 401 -
+2026-12-16 14:21:51,346 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mPUT /tasks/1 HTTP/1.1[0m" 401 -
+2026-12-16 14:21:51,348 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mDELETE /tasks/1 HTTP/1.1[0m" 401 -
+2026-12-16 14:21:51,349 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mGET /users HTTP/1.1[0m" 401 -
+2026-12-16 14:21:51,350 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mGET /users/1 HTTP/1.1[0m" 401 -
+2026-12-16 14:21:51,351 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mPUT /users/1 HTTP/1.1[0m" 401 -
+2026-12-16 14:21:51,352 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mDELETE /users/1 HTTP/1.1[0m" 401 -
+2026-12-16 14:21:51,353 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mGET /users/1/tasks HTTP/1.1[0m" 401 -
+2026-12-16 14:21:51,354 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mGET /reports/summary HTTP/1.1[0m" 401 -
+2026-12-16 14:21:51,355 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mGET /reports/user/1 HTTP/1.1[0m" 401 -
+2026-12-16 14:21:51,356 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mGET /categories HTTP/1.1[0m" 401 -
+2026-12-16 14:21:51,357 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mPOST /categories HTTP/1.1[0m" 401 -
+2026-12-16 14:21:51,358 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mPUT /categories/1 HTTP/1.1[0m" 401 -
+2026-12-16 14:21:51,359 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mDELETE /categories/1 HTTP/1.1[0m" 401 -
+2026-12-16 14:21:51,360 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "GET / HTTP/1.1" 200 -
+2026-12-16 14:21:51,361 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "GET /health HTTP/1.1" 200 -
+2026-12-16 14:21:51,425 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "POST /login HTTP/1.1" 200 -
+2026-12-16 14:21:51,490 INFO controllers.user_controller: Usuário criado: 4
+2026-12-16 14:21:51,491 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[35m[1mPOST /users HTTP/1.1[0m" 201 -
+2026-12-16 14:21:51,550 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "POST /login HTTP/1.1" 200 -
+2026-12-16 14:21:51,552 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "GET /users/2 HTTP/1.1" 200 -
+2026-12-16 14:21:51,553 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "GET /users/2/tasks HTTP/1.1" 200 -
+2026-12-16 14:21:51,555 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "GET /reports/user/2 HTTP/1.1" 200 -
+2026-12-16 14:21:51,561 INFO controllers.user_controller: Usuário atualizado: 2
+2026-12-16 14:21:51,561 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "PUT /users/2 HTTP/1.1" 200 -
+2026-12-16 14:21:51,567 INFO controllers.task_controller: Task atualizada: 2
+2026-12-16 14:21:51,567 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "PUT /tasks/2 HTTP/1.1" 200 -
+2026-12-16 14:21:51,573 INFO controllers.task_controller: Task criada: 11 - minha task
+2026-12-16 14:21:51,573 INFO services.notification_service: SMTP não configurado; e-mail para maria@email.com não enviado: Nova task atribuída: minha task
+2026-12-16 14:21:51,573 INFO services.notification_service: Notificação task_assigned registrada: task 11 -> usuário 2
+2026-12-16 14:21:51,573 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[35m[1mPOST /tasks HTTP/1.1[0m" 201 -
+2026-12-16 14:21:51,576 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "GET /tasks HTTP/1.1" 200 -
+2026-12-16 14:21:51,577 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "GET /categories HTTP/1.1" 200 -
+2026-12-16 14:21:51,579 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mPOST /tasks HTTP/1.1[0m" 403 -
+2026-12-16 14:21:51,581 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mPUT /users/1 HTTP/1.1[0m" 403 -
+2026-12-16 14:21:51,582 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mGET /users/1/tasks HTTP/1.1[0m" 403 -
+2026-12-16 14:21:51,583 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mGET /reports/user/1 HTTP/1.1[0m" 403 -
+2026-12-16 14:21:51,585 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mPUT /tasks/1 HTTP/1.1[0m" 403 -
+2026-12-16 14:21:51,586 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mPUT /users/2 HTTP/1.1[0m" 403 -
+2026-12-16 14:21:51,588 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mDELETE /users/3 HTTP/1.1[0m" 403 -
+2026-12-16 14:21:51,589 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mPUT /categories/1 HTTP/1.1[0m" 403 -
+2026-12-16 14:21:51,591 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mDELETE /categories/1 HTTP/1.1[0m" 403 -
+2026-12-16 14:21:51,592 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mGET /users HTTP/1.1[0m" 403 -
+2026-12-16 14:21:51,661 INFO controllers.user_controller: Hash de senha migrado para o usuário 3
+2026-12-16 14:21:51,661 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "POST /login HTTP/1.1" 200 -
+2026-12-16 14:21:51,724 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "POST /login HTTP/1.1" 200 -
+2026-12-16 14:21:51,730 INFO controllers.user_controller: Usuário deletado: 2
+2026-12-16 14:21:51,730 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "DELETE /users/2 HTTP/1.1" 200 -
+2026-12-16 14:21:51,736 INFO controllers.category_controller: Categoria deletada: 3
+2026-12-16 14:21:51,737 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "DELETE /categories/3 HTTP/1.1" 200 -
+2026-12-16 14:21:51,742 INFO controllers.task_controller: Task criada: 11 - Atribuída ao Pedro
+2026-12-16 14:21:51,742 INFO services.notification_service: SMTP não configurado; e-mail para pedro@email.com não enviado: Nova task atribuída: Atribuída ao Pedro
+2026-12-16 14:21:51,742 INFO services.notification_service: Notificação task_assigned registrada: task 11 -> usuário 3
+2026-12-16 14:21:51,743 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[35m[1mPOST /tasks HTTP/1.1[0m" 201 -
+2026-12-16 14:21:51,749 INFO controllers.task_controller: Task atualizada: 1
+2026-12-16 14:21:51,749 INFO services.notification_service: SMTP não configurado; e-mail para pedro@email.com não enviado: Nova task atribuída: Implementar autenticação JWT
+2026-12-16 14:21:51,749 INFO services.notification_service: Notificação task_assigned registrada: task 1 -> usuário 3
+2026-12-16 14:21:51,749 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "PUT /tasks/1 HTTP/1.1" 200 -
+2026-12-16 14:21:51,810 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "POST /login HTTP/1.1" 200 -
+2026-12-16 14:21:51,812 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mGET /tasks HTTP/1.1[0m" 401 -
+2026-12-16 14:21:51,818 INFO controllers.user_controller: Usuário atualizado: 3
+2026-12-16 14:21:51,819 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "PUT /users/3 HTTP/1.1" 200 -
+2026-12-16 14:21:51,820 INFO werkzeug: 127.0.0.1 - - [16/Dec/2026 14:21:51] "[31m[1mGET /tasks HTTP/1.1[0m" 401 -
