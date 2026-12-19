@@ -1,29 +1,30 @@
-"""Autenticação por token Bearer assinado e autorização por rota (matriz de acesso)."""
+"""Autenticação por token assinado (Authorization: Bearer <token>) e autorização por rota."""
 from functools import wraps
 
-from flask import g, request
+from flask import current_app, g, request
 
 from errors import ForbiddenError, UnauthorizedError
 from models.user import User
-from services import token_service
 
 
-def current_identity():
-    """Usuário ativo do header Authorization: Bearer <token>, ou None."""
+def _resolve_user():
     header = request.headers.get("Authorization", "")
+    if not header:
+        return None
     if not header.startswith("Bearer "):
-        return None
-    user_id = token_service.read_token(header[len("Bearer "):].strip())
-    if user_id is None:
-        return None
-    user = User.get(user_id)
-    return user if user and user.active else None
+        raise UnauthorizedError("Token inválido")
+    user_id = current_app.extensions["token_service"].read(header[len("Bearer "):].strip())
+    user = User.get(user_id) if user_id is not None else None
+    if not user or not user.active:
+        raise UnauthorizedError("Token inválido")
+    return user
 
 
 def optional_auth(fn):
+    """Rota pública que muda de comportamento quando há credencial válida."""
     @wraps(fn)
     def wrapper(*args, **kwargs):
-        g.current_user = current_identity()
+        g.current_user = _resolve_user()
         return fn(*args, **kwargs)
     return wrapper
 
@@ -31,7 +32,7 @@ def optional_auth(fn):
 def require_auth(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
-        g.current_user = current_identity()
+        g.current_user = _resolve_user()
         if g.current_user is None:
             raise UnauthorizedError("Autenticação necessária")
         return fn(*args, **kwargs)

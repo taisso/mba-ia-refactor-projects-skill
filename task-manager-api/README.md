@@ -1,49 +1,31 @@
 # task-manager-api
 
-API de Task Manager em Python/Flask usada como entrada do desafio `refactor-arch`, refatorada para MVC (rotas finas → controllers → models, com config, services e middlewares).
+API de Task Manager em Python/Flask, organizada em MVC: `routes/` (views HTTP) → `controllers/` (casos de uso e validação) → `models/` (SQLAlchemy), com `services/` (senha, token, e-mail), `middlewares/` (erros e autenticação) e `config/` (ambiente e constantes). O composition root é `create_app()` em `app.py`.
 
 ## Como rodar
 
 ```bash
 pip install -r requirements.txt
-cp .env.example .env          # defina SECRET_KEY e, se quiser, as senhas do seed
-python seed.py
+cp .env.example .env        # preencha SECRET_KEY e, se quiser, SMTP_* e SEED_*
+python seed.py              # sem SEED_*_PASSWORD, as senhas são geradas e exibidas uma vez
 python app.py
 ```
 
-A aplicação sobe em `http://127.0.0.1:5000` (ajuste com `HOST`/`PORT`). O `seed.py` popula o banco SQLite (`instance/tasks.db`) com usuários, categorias e tasks de exemplo. As senhas dos usuários de exemplo vêm de `SEED_ADMIN_PASSWORD`, `SEED_USER_PASSWORD` e `SEED_MANAGER_PASSWORD`; sem elas, o seed gera senhas aleatórias e as mostra no terminal.
-
-## Configuração
-
-Todas as variáveis estão documentadas em `.env.example`. Sem `SECRET_KEY` a app gera uma chave aleatória a cada boot (os tokens deixam de valer após restart). O modo debug fica desligado, a menos que `FLASK_DEBUG=1`. Sem `SMTP_HOST`, as notificações de atribuição de task são só registradas em log.
+A aplicação sobe em `http://127.0.0.1:5000` (`HOST`/`PORT` configuráveis). Debug fica desligado por padrão (`FLASK_DEBUG=1` para ligar em desenvolvimento).
 
 ## Autenticação
 
-`POST /login` devolve `message`, `user` e `token`. Envie o token nas demais rotas:
-
-```
-Authorization: Bearer <token>
-```
+`POST /login` devolve `token`. Envie-o em `Authorization: Bearer <token>`.
 
 | Nível | Rotas |
 |---|---|
-| público | `GET /`, `GET /health`, `POST /login`, `POST /users` (só `role` `user`; outros roles exigem admin) |
-| autenticado | `GET /tasks`, `GET /tasks/<id>`, `GET /tasks/search`, `GET /tasks/stats`, `POST /tasks` (não-admin só atribui a si mesmo), `GET /categories` |
-| dono da task ou admin | `PUT /tasks/<id>`, `DELETE /tasks/<id>` |
-| dono ou admin | `GET /users/<id>`, `PUT /users/<id>` (`role`/`active` só admin), `GET /users/<id>/tasks`, `GET /reports/user/<id>` |
-| admin | `GET /users`, `DELETE /users/<id>`, `GET /reports/summary`, `POST/PUT/DELETE /categories` |
+| público | `POST /login`, `POST /users` (só `role: user`; outros papéis exigem admin), `GET /health`, `GET /` |
+| autenticado | `POST /tasks` (dono do `user_id`), `GET /categories` |
+| dono ou admin | `GET/PUT/DELETE /tasks/<id>`, `GET/PUT/DELETE /users/<id>` (`role`/`active` só admin), `GET /users/<id>/tasks`, `GET /reports/user/<id>` |
+| admin | `GET /tasks`, `GET /tasks/search`, `GET /tasks/stats`, `GET /users`, `GET /reports/summary`, `POST/PUT/DELETE /categories` |
 
-Sem token válido a resposta é `401`; com token sem permissão, `403`. Erros sempre no formato `{"error": "..."}`.
+Sem credencial: `401`; credencial sem permissão: `403`. Erros sempre no formato `{"error": "<mensagem>"}`.
 
-## Estrutura
+## E-mail
 
-```
-app.py            composition root (create_app) + start
-config/           settings (ambiente) e constantes de domínio
-models/           entidades SQLAlchemy, serialização e consultas
-controllers/      casos de uso e validação
-routes/           Blueprints (binding HTTP)
-services/         senha, token, notificação
-middlewares/      autenticação e error handler
-errors.py         exceções de domínio
-```
+Ao criar ou reatribuir uma task com `user_id`, o usuário atribuído recebe um e-mail se `SMTP_HOST` estiver definido; sem ele, o envio é pulado e registrado no log. Falhas de envio são registradas e não afetam a resposta.

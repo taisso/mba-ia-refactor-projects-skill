@@ -1,4 +1,4 @@
-"""Hash de senha com salt (Werkzeug: scrypt). Aceita hashes MD5 legados para migração."""
+"""Hash de senha com salt (scrypt via Werkzeug)."""
 import hashlib
 import hmac
 import re
@@ -12,14 +12,13 @@ def hash_password(password):
     return generate_password_hash(password)
 
 
-def is_legacy_hash(stored):
-    return bool(stored) and bool(_LEGACY_MD5.match(stored))
-
-
-def verify_password(stored, password):
-    if not stored:
-        return False
-    if is_legacy_hash(stored):
+def verify_password(stored_hash, password):
+    if is_legacy_hash(stored_hash):
+        # Hashes MD5 gravados pela versão anterior: aceitos uma vez e regravados em scrypt no login.
         candidate = hashlib.md5(password.encode()).hexdigest()
-        return hmac.compare_digest(stored, candidate)
-    return check_password_hash(stored, password)
+        return hmac.compare_digest(candidate, stored_hash)
+    return check_password_hash(stored_hash, password)
+
+
+def is_legacy_hash(stored_hash):
+    return bool(stored_hash) and bool(_LEGACY_MD5.match(stored_hash))

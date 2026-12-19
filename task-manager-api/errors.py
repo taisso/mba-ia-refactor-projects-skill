@@ -1,14 +1,12 @@
-"""Exceções de domínio. O error handler central as converte em {"error": ...}."""
+"""Exceções de domínio, convertidas em resposta HTTP pelo middlewares/error_handler.py."""
 
 
 class AppError(Exception):
     status_code = 400
 
-    def __init__(self, message, status_code=None):
+    def __init__(self, message):
         super().__init__(message)
         self.message = message
-        if status_code:
-            self.status_code = status_code
 
 
 class ValidationError(AppError):

@@ -1,70 +1,50 @@
-"""Casos de uso de usuários e autenticação."""
 import logging
 
-from config.constants import ROLE_USER
-from controllers import validators as v
 from database import db
+from controllers import validators
+from controllers.access import ensure_admin
+from config.constants import ROLE_USER
 from errors import ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError
 from models.task import Task
 from models.user import User
-from services import token_service
 
 logger = logging.getLogger(__name__)
 
 
-def _get_user(user_id):
+def _get_user_or_404(user_id):
     user = User.get(user_id)
     if not user:
         raise NotFoundError("Usuário não encontrado")
     return user
 
 
-def _ensure_email_free(email, own_id=None):
-    existing = User.find_by_email(email)
-    if existing and existing.id != own_id:
-        raise ConflictError("Email já cadastrado")
-
-
 def list_users():
-    users = []
-    for user, task_count in User.all_with_task_count():
+    totals = Task.totals_by_user()
+    result = []
+    for user in User.list_all():
         data = user.to_dict()
-        data["task_count"] = task_count
-        users.append(data)
-    return users
+        data["task_count"] = totals.get(user.id, (0, 0))[0]
+        result.append(data)
+    return result
 
 
 def get_user(user_id):
-    user = _get_user(user_id)
+    user = _get_user_or_404(user_id)
     data = user.to_dict()
-    data["tasks"] = [t.to_dict() for t in Task.for_user(user_id)]
+    data["tasks"] = [task.to_dict() for task in Task.list_for_user(user_id)]
     return data
 
 
 def create_user(data, actor):
-    """Cadastro público com role 'user'; outros roles só por admin."""
-    v.require_body(data)
-    name, email, password = data.get("name"), data.get("email"), data.get("password")
-    role = data.get("role", ROLE_USER)
-    if not name:
-        raise ValidationError("Nome é obrigatório")
-    if not email:
-        raise ValidationError("Email é obrigatório")
-    if not password:
-        raise ValidationError("Senha é obrigatória")
-    v.validate_name(name)
-    v.validate_email(email)
-    v.validate_password(password, "Senha deve ter no mínimo 4 caracteres")
-    _ensure_email_free(email)
-    v.validate_role(role)
-    if role != ROLE_USER:
-        if actor is None:
-            raise UnauthorizedError("Autenticação necessária para criar usuário com este role")
-        if not actor.is_admin():
-            raise ForbiddenError("Apenas administradores definem role")
+    fields = validators.validate_user_create(data)
+    if User.find_by_email(fields["email"]):
+        raise ConflictError("Email já cadastrado")
+    validators.validate_role(fields["role"])
+    if fields["role"] != ROLE_USER:
+        ensure_admin(actor, "Somente administradores podem definir role")
 
-    user = User(name=name, email=email, role=role)
-    user.set_password(password)
+    user = User(name=fields["name"], email=fields["email"], role=fields["role"])
+    user.set_password(fields["password"])
     db.session.add(user)
     db.session.commit()
     logger.info("Usuário criado: %s", user.id)
@@ -72,51 +52,40 @@ def create_user(data, actor):
 
 
 def update_user(user_id, data, actor):
-    """Rota restrita a dono ou admin (middleware); role/active exigem admin."""
-    user = _get_user(user_id)
-    v.require_body(data)
-    if ("role" in data or "active" in data) and not actor.is_admin():
-        raise ForbiddenError("Apenas administradores alteram role ou active")
+    user = _get_user_or_404(user_id)
+    changes = validators.validate_user_update(data)
+    if ("role" in changes or "active" in changes) and not actor.is_admin():
+        raise ForbiddenError("Somente administradores podem alterar role ou active")
+    if "email" in changes:
+        existing = User.find_by_email(changes["email"])
+        if existing and existing.id != user_id:
+            raise ConflictError("Email já cadastrado")
 
-    if "name" in data:
-        user.name = v.validate_name(data["name"])
-    if "email" in data:
-        v.validate_email(data["email"])
-        _ensure_email_free(data["email"], own_id=user_id)
-        user.email = data["email"]
-    if "password" in data:
-        user.set_password(v.validate_password(data["password"], "Senha muito curta"))
-    if "role" in data:
-        user.role = v.validate_role(data["role"])
-    if "active" in data:
-        user.active = v.validate_active(data["active"])
-
+    password = changes.pop("password", None)
+    for field, value in changes.items():
+        setattr(user, field, value)
+    if password is not None:
+        user.set_password(password)
     db.session.commit()
-    logger.info("Usuário atualizado: %s", user_id)
     return user.to_dict()
 
 
 def delete_user(user_id):
-    """Apaga as tasks do usuário e o usuário numa única transação."""
-    user = _get_user(user_id)
-    try:
-        Task.delete_for_user(user_id)
-        db.session.delete(user)
-        db.session.commit()
-    except Exception:
-        db.session.rollback()
-        raise
+    user = _get_user_or_404(user_id)
+    Task.delete_for_user(user_id)  # dependentes e pai no mesmo commit
+    db.session.delete(user)
+    db.session.commit()
     logger.info("Usuário deletado: %s", user_id)
     return {"message": "Usuário deletado com sucesso"}
 
 
-def get_user_tasks(user_id):
-    _get_user(user_id)
-    return [t.to_summary_dict() for t in Task.for_user(user_id)]
+def user_tasks(user_id):
+    _get_user_or_404(user_id)
+    return [task.to_summary_dict() for task in Task.list_for_user(user_id)]
 
 
-def login(data):
-    v.require_body(data)
+def login(data, token_service):
+    validators.require_body(data)
     email, password = data.get("email"), data.get("password")
     if not email or not password:
         raise ValidationError("Email e senha são obrigatórios")
@@ -128,14 +97,12 @@ def login(data):
         raise UnauthorizedError("Credenciais inválidas")
     if not user.active:
         raise ForbiddenError("Usuário inativo")
-
-    if user.needs_rehash():  # migra hash MD5 legado para scrypt
+    if user.needs_rehash():
         user.set_password(password)
         db.session.commit()
-        logger.info("Hash de senha migrado para o usuário %s", user.id)
 
     return {
         "message": "Login realizado com sucesso",
         "user": user.to_dict(),
-        "token": token_service.issue_token(user.id),
+        "token": token_service.issue(user),
     }

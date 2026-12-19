@@ -1,8 +1,6 @@
-from sqlalchemy import func
-
-from config.constants import DEFAULT_COLOR
 from database import db
-from utils.time import utcnow
+from config.constants import DEFAULT_COLOR
+from utils.time import utc_now
 
 
 class Category(db.Model):
@@ -12,7 +10,7 @@ class Category(db.Model):
     name = db.Column(db.String(100), nullable=False)
     description = db.Column(db.String(300), nullable=True)
     color = db.Column(db.String(7), default=DEFAULT_COLOR)
-    created_at = db.Column(db.DateTime, default=utcnow)
+    created_at = db.Column(db.DateTime, default=utc_now)
 
     def to_dict(self):
         return {
@@ -28,17 +26,9 @@ class Category(db.Model):
         return db.session.get(Category, category_id)
 
     @staticmethod
-    def count():
-        return db.session.scalar(db.select(func.count(Category.id)))
+    def list_all():
+        return db.session.execute(db.select(Category).order_by(Category.id)).scalars().all()
 
     @staticmethod
-    def all_with_task_count():
-        """[(Category, task_count)] numa única query (LEFT JOIN + GROUP BY)."""
-        from models.task import Task
-        stmt = (
-            db.select(Category, func.count(Task.id))
-            .outerjoin(Task, Task.category_id == Category.id)
-            .group_by(Category.id)
-            .order_by(Category.id)
-        )
-        return db.session.execute(stmt).all()
+    def count():
+        return db.session.execute(db.select(db.func.count(Category.id))).scalar_one()

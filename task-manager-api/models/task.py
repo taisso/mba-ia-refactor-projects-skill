@@ -1,9 +1,9 @@
 from sqlalchemy import case, func
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload
 
-from config.constants import CLOSED_STATUSES, DEFAULT_PRIORITY, DEFAULT_STATUS
 from database import db
-from utils.time import utcnow
+from config.constants import CLOSED_STATUSES, DEFAULT_PRIORITY, DEFAULT_STATUS, STATUS_DONE
+from utils.time import utc_now
 
 
 class Task(db.Model):
@@ -16,8 +16,8 @@ class Task(db.Model):
     priority = db.Column(db.Integer, default=DEFAULT_PRIORITY)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
     category_id = db.Column(db.Integer, db.ForeignKey("categories.id"), nullable=True)
-    created_at = db.Column(db.DateTime, default=utcnow)
-    updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
+    created_at = db.Column(db.DateTime, default=utc_now)
+    updated_at = db.Column(db.DateTime, default=utc_now, onupdate=utc_now)
     due_date = db.Column(db.DateTime, nullable=True)
     tags = db.Column(db.String(500), nullable=True)
 
@@ -26,12 +26,11 @@ class Task(db.Model):
 
     # ---- regras da entidade -------------------------------------------------
     def is_overdue(self, now=None):
-        """Única definição de "atrasada": prazo vencido e task ainda aberta."""
-        if not self.due_date:
+        if not self.due_date or self.status in CLOSED_STATUSES:
             return False
-        return self.due_date < (now or utcnow()) and self.status not in CLOSED_STATUSES
+        return self.due_date < (now or utc_now())
 
-    # ---- serialização --------------------------------------------------------
+    # ---- serialização -------------------------------------------------------
     def to_dict(self, include_overdue=False, include_relations=False):
         data = {
             "id": self.id,
@@ -54,7 +53,7 @@ class Task(db.Model):
         return data
 
     def to_summary_dict(self):
-        """Formato resumido de GET /users/<id>/tasks."""
+        """Formato de GET /users/<id>/tasks."""
         return {
             "id": self.id,
             "title": self.title,
@@ -66,18 +65,22 @@ class Task(db.Model):
             "overdue": self.is_overdue(),
         }
 
-    # ---- consultas -----------------------------------------------------------
+    # ---- consultas ----------------------------------------------------------
     @staticmethod
     def get(task_id):
         return db.session.get(Task, task_id)
 
     @staticmethod
-    def all_with_relations():
-        stmt = db.select(Task).options(selectinload(Task.user), selectinload(Task.category)).order_by(Task.id)
+    def list_with_relations():
+        stmt = db.select(Task).options(joinedload(Task.user), joinedload(Task.category)).order_by(Task.id)
         return db.session.execute(stmt).scalars().all()
 
     @staticmethod
-    def for_user(user_id):
+    def list_all():
+        return db.session.execute(db.select(Task).order_by(Task.id)).scalars().all()
+
+    @staticmethod
+    def list_for_user(user_id):
         return db.session.execute(db.select(Task).filter_by(user_id=user_id).order_by(Task.id)).scalars().all()
 
     @staticmethod
@@ -95,40 +98,53 @@ class Task(db.Model):
         return db.session.execute(stmt.order_by(Task.id)).scalars().all()
 
     @staticmethod
-    def count(*conditions):
-        return db.session.scalar(db.select(func.count(Task.id)).where(*conditions))
+    def count():
+        return db.session.execute(db.select(func.count(Task.id))).scalar_one()
 
     @staticmethod
-    def count_by(column):
-        """{valor: quantidade} com um único GROUP BY."""
-        return dict(db.session.execute(db.select(column, func.count(Task.id)).group_by(column)).all())
+    def count_by_status():
+        rows = db.session.execute(db.select(Task.status, func.count(Task.id)).group_by(Task.status)).all()
+        return {status: total for status, total in rows}
 
     @staticmethod
-    def overdue(now):
+    def count_by_priority():
+        rows = db.session.execute(db.select(Task.priority, func.count(Task.id)).group_by(Task.priority)).all()
+        return {priority: total for priority, total in rows}
+
+    @staticmethod
+    def count_by_category():
+        rows = db.session.execute(
+            db.select(Task.category_id, func.count(Task.id)).group_by(Task.category_id)
+        ).all()
+        return {category_id: total for category_id, total in rows}
+
+    @staticmethod
+    def totals_by_user():
+        """{user_id: (total, concluídas)} em uma única query."""
+        done = func.sum(case((Task.status == STATUS_DONE, 1), else_=0))
+        rows = db.session.execute(
+            db.select(Task.user_id, func.count(Task.id), done).group_by(Task.user_id)
+        ).all()
+        return {user_id: (total, completed or 0) for user_id, total, completed in rows}
+
+    @staticmethod
+    def open_with_due_date_before(moment):
         stmt = (
             db.select(Task)
-            .where(Task.due_date.is_not(None), Task.due_date < now, Task.status.not_in(CLOSED_STATUSES))
+            .where(Task.due_date.is_not(None), Task.due_date < moment, Task.status.not_in(CLOSED_STATUSES))
             .order_by(Task.id)
         )
         return db.session.execute(stmt).scalars().all()
 
     @staticmethod
-    def productivity_by_user():
-        """[(User, total, concluídas)] para todos os usuários, numa query."""
-        from models.user import User
-        done = func.coalesce(func.sum(case((Task.status == "done", 1), else_=0)), 0)
-        stmt = (
-            db.select(User, func.count(Task.id), done)
-            .outerjoin(Task, Task.user_id == User.id)
-            .group_by(User.id)
-            .order_by(User.id)
-        )
-        return db.session.execute(stmt).all()
+    def count_created_since(moment):
+        return db.session.execute(db.select(func.count(Task.id)).where(Task.created_at >= moment)).scalar_one()
+
+    @staticmethod
+    def count_done_since(moment):
+        stmt = db.select(func.count(Task.id)).where(Task.status == STATUS_DONE, Task.updated_at >= moment)
+        return db.session.execute(stmt).scalar_one()
 
     @staticmethod
     def delete_for_user(user_id):
         db.session.execute(db.delete(Task).where(Task.user_id == user_id))
-
-    @staticmethod
-    def detach_category(category_id):
-        db.session.execute(db.update(Task).where(Task.category_id == category_id).values(category_id=None))
