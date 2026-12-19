@@ -61,11 +61,15 @@ grep -rnE "\.(run|get|all|query|exec)\(\s*(\`[^\`]*\\\$\{|['\"][^'\"]*['\"]\s*\+
 **Sinais:**
 - Literais atribuídos a `SECRET_KEY`, `password`, `pass`, `pwd`, `token`, `api_key`, `apiKey`, `*_KEY`, `smtp*`, `dbPass`, chaves com prefixo `pk_live`, `sk_live`.
 - `DEBUG = True`, `app.run(debug=True)` fixos no código (debug expõe console interativo). Registre **só aqui** (não repita como AP-14).
-- Seeds com senhas reais em código de produção.
+- Seed (script separado ou embutido no boot) que cria contas com senha literal (`('admin@...', '1234', 'admin')`, `INSERT ... VALUES (..., 'admin123')`). Vale para **qualquer** conta, inclusive de exemplo: quem roda o seed em outro ambiente cria um admin com senha pública. Liste o arquivo e as linhas do seed no mesmo finding dos demais segredos.
 
 ```bash
 grep -rniE "(secret|passw|pwd|pass|token|api_?key|gateway|smtp)[a-z_]*['\"]?\s*[:=]\s*['\"][^'\"]{3,}" $EXCL --include='*.py' --include='*.js' --include='*.ts' .
 grep -rnE "debug\s*=\s*True|DEBUG['\"]?\]?\s*=\s*True" $EXCL --include='*.py' .
+# seeds: senha literal ao criar conta
+grep -rniE "(set_password|hash|senha|password|pwd)[^=]*\(?\s*['\"][^'\"]{3,}['\"]|['\"][^'\"]+@[^'\"]+['\"]\s*,\s*['\"][^'\"]{3,}['\"]" $EXCL --include='*seed*' --include='*database*' --include='*schema*' .
+# seed por SQL embutido no boot (qualquer arquivo-fonte)
+grep -rniE "INSERT INTO [a-z_]*(user|usuario|account|conta|member|membro|cliente)[a-z_]*[^;]*VALUES[^;]*'[^']{3,}'" $EXCL --include='*.py' --include='*.js' --include='*.ts' --include='*.sql' .
 ```
 
 **Não é finding quando:** o valor vem de `os.environ`/`process.env`/arquivo de config fora do VCS e o default é vazio ou gerado em runtime.

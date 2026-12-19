@@ -213,6 +213,7 @@ PHASE 3: REFACTORING COMPLETE → src/{config,models,views,controllers,middlewar
 | Linha estimada ("~linha 40") | Confira com `grep -n` ou lendo o arquivo. |
 | Reescrever o projeto do zero e mudar respostas | Preserve rotas, campos e status de sucesso; mude a estrutura interna. |
 | Trocar o segredo hardcoded por outro default hardcoded | Leia do ambiente; em dev, gere um valor aleatório em runtime e avise no log. |
+| Deixar senha literal no seed ("é só dado de exemplo") | É AP-02: o seed cria um admin com senha pública. Senha das contas via `SEED_*` ou gerada (P-02). |
 | Criar camadas vazias só para cumprir a estrutura | Cada arquivo criado precisa ter responsabilidade real. |
 | Declarar "endpoints OK" sem rodar | Validação = processo rodando + requests reais + comparação com a baseline. |
 | Aplicar só parte da recomendação de um HIGH (ex.: transação no checkout, mas não na exclusão) | Quebre a recomendação em ações (3.2.4) e só marque ✓ quando todas estiverem feitas. |

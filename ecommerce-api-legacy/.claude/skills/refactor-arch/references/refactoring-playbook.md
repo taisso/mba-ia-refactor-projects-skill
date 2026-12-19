@@ -101,6 +101,27 @@ const config = Object.freeze({
 });
 module.exports = config;
 ```
+**Seed com senha literal → senha do ambiente ou gerada:**
+```python
+# Antes (seed.py)
+for name, email, password, role in (("Admin", "admin@exemplo.com", "1234", "admin"), ...):
+    user.set_password(password)
+# Depois
+import os, secrets
+SEED_ACCOUNTS = (("Admin", "admin@exemplo.com", "admin", "SEED_ADMIN_PASSWORD"), ...)
+generated = []
+for name, email, role, env_var in SEED_ACCOUNTS:
+    password = os.environ.get(env_var)
+    if not password:
+        password = secrets.token_urlsafe(12)
+        generated.append((email, password))
+    user.set_password(password)
+...
+for email, password in generated:  # só no terminal de quem rodou o seed; nunca em log da app
+    print(f"senha gerada para {email}: {password}")
+```
+Seed embutido no boot da app (sem terminal interativo): senha do ambiente ou aleatória **não exibida**; documente as variáveis `SEED_*` no `.env.example`. Na validação, defina as `SEED_*` para conseguir logar.
+
 Crie `.env.example` listando as variáveis **sem valores reais**. Se o projeto usa `python-dotenv`/`dotenv`, carregue-o no composition root.
 
 ## P-03 — Decompor God Class em camadas MVC
