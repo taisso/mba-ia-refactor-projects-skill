@@ -25,6 +25,7 @@ Princípios:
 | P-14 | Logging estruturado | AP-17 |
 | P-15 | Validação e serialização centralizadas | AP-13, AP-15 |
 | P-16 | Limpeza: nomes, imports, estilo | AP-18 |
+| P-17 | Serviço de integração externa: mensagem pela API do formato, timeout, falha isolada da requisição | AP-19 |
 
 ---
 
@@ -487,7 +488,7 @@ def atualizar_status(db, notifier, pedido_id, novo_status):
 **Regras:**
 1. O estoque acompanha a **transição**, não o valor recebido. Entrar em `cancelado` devolve, cancelar de novo não devolve de novo, e sair de `cancelado` baixa outra vez com a mesma validação da criação.
 2. Status e estoque mudam na mesma transação (P-10).
-3. A notificação vai para um service e é disparada depois do commit.
+3. A notificação vai para um service e é disparada depois do commit; se ela falhar, a resposta continua de sucesso (P-17).
 4. Valide com o banco: estoque antes do pedido = E; depois do pedido = E − q; depois de cancelar = E; depois de cancelar de novo = E.
 
 ## P-10 — Callbacks → async/await com transação
@@ -616,7 +617,7 @@ function createApp({ db, config, cache = new Map() }) {
   return app;
 }
 ```
-Serviços (notificação, pagamento) também são instanciados uma vez no composition root e passados aos controllers.
+Serviços (notificação, pagamento) também são instanciados uma vez no composition root e passados aos controllers; o comportamento deles diante de falhas está no P-17.
 
 ## P-12 — Modernizar APIs deprecated
 
@@ -727,6 +728,125 @@ def is_admin(self) -> bool:
 ```
 Remova arquivos legados substituídos (ex.: o `controllers.py` monolítico antigo, a classe `*Manager`, um `utils.js` genérico) depois que nada mais os importa.
 
+## P-17 — Serviço de integração externa (e-mail, webhook, gateway)
+
+Vale para toda integração do inventário da Fase 1 que a refatoração mantém, corrige ou passa a chamar. Regras:
+
+1. **A mensagem é montada pela API do formato**, nunca por concatenação: `email.message.EmailMessage` + `send_message` (Python), `JSON.stringify` + `Content-Type` (HTTP), a API da lib de e-mail já presente (Node). Assim acentos e outros caracteres fora do ASCII são codificados (RFC 2047 no assunto, `charset=utf-8` no corpo) e `\n` vindo do usuário não injeta cabeçalhos.
+2. **Tudo vem da config:** host, porta, usuário, senha, remetente (`SMTP_FROM`), uso de TLS (`SMTP_STARTTLS`) e timeout. TLS com verificação de certificado (`ssl.create_default_context()`).
+3. **Toda chamada de rede tem timeout.**
+4. **Efeito colateral depois do commit nunca derruba a requisição.** O service captura **qualquer** exceção na fronteira (`except Exception` aqui é o correto; veja a exceção no AP-12), registra com `logger.exception` e devolve `False`. A rota responde o mesmo status de sucesso, sem gravar de novo.
+5. **Integração que é a própria operação** (cobrar antes de matricular, reservar estoque externo) segue o caminho inverso: é chamada **antes** do commit; se falhar, o controller lança erro de domínio (ex.: `PaymentGatewayError` → 502) e nada é gravado.
+
+**Antes:**
+```python
+def send_email(self, to, subject, body):
+    with smtplib.SMTP(self.host, self.port) as server:             # sem timeout
+        server.starttls()
+        server.login(self.user, self.password)
+        server.sendmail(self.user, to, f"Subject: {subject}\n\n{body}")  # str → só ASCII
+
+# controller
+db.session.commit()
+notifier.notify_assigned(user, item)  # assunto com acento → UnicodeEncodeError → 500 com o registro já gravado
+```
+**Depois (Python, stdlib):**
+```python
+# services/notification_service.py
+import logging
+import smtplib
+import ssl
+from email.message import EmailMessage
+from email.utils import formatdate, make_msgid
+
+logger = logging.getLogger(__name__)
+
+
+class NotificationService:
+    def __init__(self, host="", port=587, user="", password="", sender="", starttls=True, timeout=10):
+        self.host, self.port, self.user, self.password = host, port, user, password
+        self.sender = sender or user
+        self.starttls, self.timeout = starttls, timeout
+
+    @classmethod
+    def from_config(cls, config):
+        return cls(config["SMTP_HOST"], config["SMTP_PORT"], config["SMTP_USER"], config["SMTP_PASSWORD"],
+                   config["SMTP_FROM"], config["SMTP_STARTTLS"], config["SMTP_TIMEOUT"])
+
+    def _build_message(self, to, subject, body):
+        msg = EmailMessage()
+        msg["From"] = self.sender
+        msg["To"] = to
+        msg["Subject"] = " ".join(subject.split())  # título do usuário pode trazer \n
+        msg["Date"] = formatdate(localtime=True)
+        msg["Message-ID"] = make_msgid()
+        msg.set_content(body)                       # text/plain; charset=utf-8
+        return msg
+
+    def send_email(self, to, subject, body) -> bool:
+        """Nunca lança: o envio é efeito colateral e a operação principal já foi gravada."""
+        if not self.host:
+            logger.info("SMTP não configurado; e-mail para %s não enviado", to)
+            return False
+        try:
+            msg = self._build_message(to, subject, body)
+            with smtplib.SMTP(self.host, self.port, timeout=self.timeout) as server:
+                if self.starttls:
+                    server.starttls(context=ssl.create_default_context())
+                if self.user:
+                    server.login(self.user, self.password)
+                server.send_message(msg)
+        except Exception:  # fronteira da integração: qualquer falha vira log, nunca 500
+            logger.exception("Falha ao enviar e-mail para %s", to)
+            return False
+        logger.info("E-mail enviado para %s", to)
+        return True
+```
+```python
+# config/settings.py (P-02)
+"SMTP_FROM": os.environ.get("SMTP_FROM", ""),
+"SMTP_STARTTLS": os.environ.get("SMTP_STARTTLS", "1") == "1",
+"SMTP_TIMEOUT": float(os.environ.get("SMTP_TIMEOUT", "10")),
+```
+O controller continua igual: `db.session.commit()` e depois `notifier.notify_assigned(user, item)`, que agora não lança.
+
+**Depois (Node, HTTP com `fetch` nativo):**
+```js
+// Antes: await fetch(url, { method: 'POST', body: '{"pedido":' + id + '}' });  // JSON à mão, sem timeout
+async function sendWebhook({ url, timeoutMs, logger }, event) {
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify(event),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) throw new Error(`webhook respondeu ${res.status}`);
+    return true;
+  } catch (err) {  // fronteira da integração
+    logger.error(`Falha ao enviar webhook ${event.type}: ${err.message}`);
+    return false;
+  }
+}
+```
+E-mail em Node: use a lib que o projeto já tem (ex.: `transporter.sendMail({ from, to, subject, text })` do nodemailer, que codifica UTF-8) dentro do mesmo `try/catch` de fronteira.
+
+**Como validar (SKILL.md §3.4.6).** Suba um fake local do protocolo **fora do projeto** e aponte a app para ele pelo ambiente. Para SMTP, com Python disponível:
+```bash
+FAKE=$(mktemp -d)                                     # fora do projeto
+python3 -m venv "$FAKE/venv" && "$FAKE/venv/bin/pip" install -q aiosmtpd
+# Maildir: não crie "$FAKE/mail" antes; o handler cria
+setsid "$FAKE/venv/bin/python" -m aiosmtpd -n -l 127.0.0.1:2525 -c aiosmtpd.handlers.Mailbox "$FAKE/mail" > "$FAKE/smtp.log" 2>&1 & echo $!
+SMTP_HOST=127.0.0.1 SMTP_PORT=2525 SMTP_STARTTLS=0 SMTP_FROM=noreply@localhost <comando de start>
+# ... dispare a rota que envia (ex.: POST /<recurso> com <dono>_id) e leia o que chegou, já decodificado:
+python3 -c 'import mailbox,email,email.policy,sys
+box=mailbox.Maildir(sys.argv[1],create=False)
+for k in box.keys():
+    m=email.message_from_bytes(box.get_bytes(k),policy=email.policy.default)
+    print(m["From"],"->",m["To"],"|",m["Subject"],"|",m.get_content().splitlines()[0])' "$FAKE/mail"
+```
+Para exercitar também o STARTTLS: gere um certificado com SAN (`openssl req -x509 -newkey rsa:2048 -nodes -keyout "$FAKE/key.pem" -out "$FAKE/cert.pem" -days 1 -subj /CN=localhost -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"`), suba o fake com `--tlscert "$FAKE/cert.pem" --tlskey "$FAKE/key.pem"` e a app com `SMTP_HOST=localhost SMTP_STARTTLS=1 SSL_CERT_FILE="$FAKE/cert.pem"` (Node: `NODE_EXTRA_CA_CERTS`). Para HTTP (webhook/gateway), um stub de poucas linhas com `http.server` ou `node:http` que grave método, cabeçalhos e corpo recebidos.
+
 ---
 
 ## Em que passo da Fase 3 entra cada padrão
@@ -737,7 +857,7 @@ A ordem de execução é **só** a do SKILL.md §3.3. Este mapa diz onde cada pa
 |---|---|
 | 1. Config | P-02 |
 | 2. Camada de dados | P-11 (conexão/deps), P-01, P-04, P-05, P-07, P-10, P-10b |
-| 3. Controllers e services | P-09, P-09b, P-15 |
+| 3. Controllers e services | P-09, P-09b, P-15, P-17 |
 | 4. Views/Routes | P-03 (rotas finas) |
 | 5. Middlewares | P-08, P-06 |
 | 6. Entry point / composition root | P-03 (composition root), P-11 (injeção) |

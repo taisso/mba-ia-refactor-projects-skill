@@ -16,7 +16,7 @@ HTTP request → View/Route → Controller → Model (dados) → Controller → 
 | **Models** (`models/`) | Representa entidades e persiste/consulta dados: schema, queries **parametrizadas**, joins, transações de baixo nível, serialização segura da entidade (`to_dict` sem campos sensíveis). | Ler `request`, montar resposta HTTP, regras de negócio de fluxo (descontos, notificações). |
 | **Controllers** (`controllers/`) | Concentra o fluxo do caso de uso: valida a entrada, aplica regras de negócio, orquestra models e services, decide sucesso/erro (lançando exceções de domínio). Recebe dados já extraídos (dict/objeto), não o objeto `request` do framework. | Saber de rotas/URLs, SQL cru, formatar status HTTP diretamente (prefira exceções tipadas). |
 | **Views / Routes** (`views/` ou `routes/`) | Declara rotas, extrai parâmetros/body, chama o controller, devolve a resposta com o status e o envelope JSON do contrato. | Regra de negócio, queries, `try/except` genérico. |
-| **Services** (`services/`, opcional) | Integrações e utilidades de infraestrutura: e-mail, pagamento, hashing de senha, tokens, logging estruturado. | Lógica de rota; depender de controllers. |
+| **Services** (`services/`, opcional) | Integrações e utilidades de infraestrutura: e-mail, pagamento, hashing de senha, tokens, logging estruturado. Integração externa monta a mensagem pela API do formato, tem timeout e, quando é efeito colateral, captura a própria falha e a registra (P-17). | Lógica de rota; depender de controllers; deixar falha de envio (e-mail, webhook) virar erro da requisição. |
 | **Middlewares** (`middlewares/`) | Error handler centralizado (mapeia exceções → status/JSON), autenticação/autorização, CORS. | Regra de negócio. |
 | **Composition root** (`app.py` / `app.js`) | Cria a app, carrega config, inicializa banco, registra rotas e middlewares. | Definir handlers ou regras. |
 
@@ -113,4 +113,5 @@ Quando já existem `models/`, `routes/`, `services/`, `utils/`:
 - [ ] Error handler central registrado; respostas de erro em JSON consistente
 - [ ] Entry point único e claro; comando de start original funciona
 - [ ] Sem estado global mutável fora do composition root
+- [ ] Integrações externas seguem o P-17 e foram exercitadas com o destino configurado (fake local)
 - [ ] Sem arquivos legados órfãos

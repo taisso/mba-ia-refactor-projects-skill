@@ -34,7 +34,7 @@ Cada fase carrega apenas os arquivos de referência de que precisa.
 
 | Fase | Objetivo | Referências a ler (caminhos relativos a esta skill) |
 |---|---|---|
-| 1 — Análise | Detectar stack, domínio, arquitetura e inventário de endpoints | `references/project-analysis.md` |
+| 1 — Análise | Detectar stack, domínio, arquitetura e inventários de endpoints e de integrações externas | `references/project-analysis.md` |
 | 2 — Auditoria | Cruzar o código com o catálogo, gerar o relatório e **pausar** | `references/anti-patterns-catalog.md` (inclui a matriz de acesso usada nas *Recommendations* de AP-06/AP-10), `references/audit-report-template.md` |
 | 3 — Refatoração | Reestruturar para MVC e validar boot + endpoints | `references/mvc-guidelines.md`, `references/refactoring-playbook.md` |
 
@@ -60,7 +60,7 @@ Cada fase carrega apenas os arquivos de referência de que precisa.
 1. Leia `references/project-analysis.md` e siga as heurísticas.
 2. Liste os arquivos-fonte (respeitando os ignorados) e conte as linhas.
 3. Leia **todos** os arquivos-fonte por completo. Projetos-alvo costumam ser pequenos; se passar de ~40 arquivos, leia por completo entry point, rotas, models e config e amostre o resto — mas a Fase 2 roda os `grep` do catálogo em **todos** os arquivos-fonte e lê cada trecho apontado, e o bloco da Fase 1 informa `<N> files analyzed (<M> read in full)`.
-4. Monte o **inventário de endpoints** (método + caminho + arquivo:linha do handler). Ele será usado na validação da Fase 3.
+4. Monte o **inventário de endpoints** (método + caminho + arquivo:linha do handler) e o **inventário de integrações externas** (e-mail, webhook, gateway, API de terceiros: tipo, arquivo:linha, config, rota que dispara ou "nunca chamada"; `project-analysis.md` §6b). Os dois são usados na validação da Fase 3.
 5. Imprima na conversa, antes de iniciar a Fase 2, exatamente este bloco (valores preenchidos):
 
 ```
@@ -77,6 +77,7 @@ Entry point:   <arquivo + comando de start>
 Source files:  <N> files analyzed (~<LOC> lines)
 DB tables:     <tabelas/models>
 Endpoints:     <N> routes
+Integrations:  <tipo (arquivo:linha, gatilho), ... | none>
 ================================
 ```
 
@@ -113,7 +114,7 @@ Leia `references/mvc-guidelines.md` e `references/refactoring-playbook.md` antes
 1. Prepare o ambiente de execução isolado se necessário (venv / `npm install`). Não altere manifestos só para isso, a menos que a instalação falhe.
 2. Se existir script de seed, rode-o para ter dados.
 3. Suba a aplicação em background **de forma que você consiga encerrá-la depois sem matar outros processos** (ex.: `setsid <cmd> & echo $!` e depois `kill -- -<pid>`). Não use `pkill`/`killall` por nome.
-4. Chame cada endpoint do inventário (`curl -s -w '%{http_code}'`) com payloads válidos e ao menos um inválido. Salve status + corpo em um arquivo temporário **fora do projeto**.
+4. Chame cada endpoint do inventário (`curl -s -w '%{http_code}'`) com payloads válidos e ao menos um inválido. Salve status + corpo em um arquivo temporário **fora do projeto**. Se o inventário tem integração com rota que a dispara, repita essas rotas com a integração apontada para um fake local (receita no P-17) e grave o resultado (status, o que o fake recebeu, log da app).
 5. **Cenários de Impact.** Para cada finding CRITICAL/HIGH, escreva um cenário por consequência descrita no campo *Impact* (e por comportamento observável citado na *Description*, ex.: "o cancelamento não desfaz o efeito da criação"):
    - consequência de segurança ou de dados → sequência de requests e/ou consulta ao banco, com o resultado que provaria que ela não acontece mais (ex.: `PUT /users/1 {"password":"x"}` anônimo e depois `POST /login` com `x` → hoje 200 e login aceito; esperado: 401 e login recusado);
    - consequência só de manutenção (testabilidade, acoplamento) → verificação estrutural (`grep`/arquivo:linha).
@@ -144,7 +145,12 @@ Aplique nesta ordem — **esta é a única ordem de execução**; o playbook só
 3. **Rode de novo cada cenário de Impact (3.1.5)** e registre antes → depois. O finding só recebe ✓ quando **todos** os seus cenários deixaram de reproduzir. Código reorganizado, `grep` limpo ou ação marcada não bastam: se o cenário ainda reproduz (ex.: troca anônima de senha ainda responde 200), o finding continua aberto e você volta à 3.3.
 4. Re-execute a varredura dos sinais de detecção dos findings corrigidos (`grep`) e confira **cada ação** das checklists de 3.2.4 e 3.2.5 no código (arquivo:linha). Nenhuma ação de CRITICAL/HIGH pode ficar pendente por decisão própria — nem com justificativa em comentário. Se uma ação realmente depender de decisão de negócio, pergunte ao usuário antes de encerrar; se ele aprovar adiar, marque-a com ✗ na saída e a linha "No CRITICAL/HIGH anti-patterns remaining" também fica ✗.
 5. Para ações que corrigem integridade de dados (transação, exclusão com dependentes, efeito inverso), prove com o banco: ex.: após o `DELETE`, contagem 0 nas tabelas dependentes; após desfazer a operação, o saldo/quantidade volta ao valor de antes dela.
-6. Se algo falhar: corrija e repita 3.4 até passar. Encerre a aplicação ao final.
+6. **Integrações externas com o destino configurado.** Para cada integração real (não simulada) do inventário que o código refatorado chama, suba um fake local do protocolo **fora do projeto** (receita no P-17: SMTP com `aiosmtpd`, HTTP com um stub mínimo), aponte a app para ele **pelo ambiente** e dispare cada rota que a aciona, com dados que tenham acentos/caracteres fora do ASCII (ex.: título "Revisão"). Três verificações, todas obrigatórias:
+   - **(a) entrega:** a rota responde o mesmo status de sucesso da baseline e o fake recebe a mensagem; leia-a decodificada e confira remetente, destinatário, assunto e corpo com os acentos intactos;
+   - **(b) falha isolada:** com o fake fora do ar (porta fechada), a mesma rota responde o mesmo status, grava o registro uma vez só (confira no banco) e a falha aparece no log da app;
+   - **(c) não configurada:** sem a variável do host, a rota responde igual e o log diz que o envio foi pulado.
+   Se a app usa TLS no envio, repita (a) com o fake em TLS (P-17). Validar só no modo "não configurado" não conta: é nele que mensagem malformada e exceção fora do `except` passam despercebidas.
+7. Se algo falhar: corrija e repita 3.4 até passar. Encerre a aplicação e os fakes ao final.
 
 ### 3.5 Saída
 Imprima:
@@ -162,6 +168,9 @@ PHASE 3: REFACTORING COMPLETE
 ## Impact verification (CRITICAL/HIGH)
 <✓/✗ ID → cenário → antes: <resultado que reproduz> → depois: <resultado>, uma linha por cenário>
 
+## Integration verification
+<✓/✗ integração → (a) entrega: <status>, mensagem recebida e decodificada → (b) fake fora do ar: <status>, registros gravados, erro no log → (c) não configurada: <status>; ou "none">
+
 ## Contract changes (intentional)
 <lista ou "none">
 
@@ -169,6 +178,7 @@ PHASE 3: REFACTORING COMPLETE
   ✓/✗ Application boots without errors (<comando>)
   ✓/✗ All endpoints respond correctly (<N>/<N> match baseline)
   ✓/✗ Impact of every CRITICAL/HIGH no longer reproduces (<N>/<N> scenarios)
+  ✓/✗ External integrations exercised against a local fake (<N>/<N>, ou n/a)
   ✓/✗ No CRITICAL/HIGH anti-patterns remaining
   ✓/✗ All MEDIUM/LOW findings addressed (<N>/<N>; pendentes listados com motivo)
 ================================
@@ -189,7 +199,8 @@ Proceed with refactoring (Phase 3)? [y/n]
 > y
 PHASE 3: REFACTORING COMPLETE → src/{config,models,views,controllers,middlewares}
   ✓ F-05 PUT /<contas>/1 anônimo trocando senha → antes 200 → depois 401
-  ✓ Application boots  ✓ 20/20 endpoints match baseline  ✓ 12/12 Impact scenarios  ✓ No CRITICAL/HIGH remaining  ✓ 8/8 MEDIUM/LOW addressed
+  ✓ SMTP → fake local: 201, e-mail com assunto acentuado recebido; fake fora do ar: 201, 1 registro, erro no log
+  ✓ Application boots  ✓ 20/20 endpoints match baseline  ✓ 12/12 Impact scenarios  ✓ 1/1 integrations  ✓ No CRITICAL/HIGH remaining  ✓ 8/8 MEDIUM/LOW addressed
 ```
 
 ## Erros comuns (evite)
@@ -210,5 +221,7 @@ PHASE 3: REFACTORING COMPLETE → src/{config,models,views,controllers,middlewar
 | Proteger o campo `role` e deixar `PUT /users/<id>` aberto (qualquer um troca a senha do admin) | A proteção é da rota inteira (dono ou admin); campos de privilégio exigem admin. |
 | Mover um log que anuncia um efeito (ex.: "devolver saldo/vagas/estoque") para um service sem executar o efeito | P-09b: o efeito anunciado é requisito; ele acompanha a transição de estado, na mesma transação. |
 | Marcar ✓ porque o código mudou ou o `grep` ficou limpo | ✓ só quando o cenário de Impact (3.1.5) não reproduz mais (3.4.3). |
-| Deixar o processo do servidor rodando | Sempre encerre o grupo de processos que você iniciou. |
+| Montar e-mail/payload com string (`f"Subject: {s}\n\n{b}"` + `sendmail`) e validar só com a integração desligada | P-17: `EmailMessage` + `send_message`; §3.4.6 testa com o destino configurado num fake local, com acentos. |
+| Estreitar o `except` do envio (ex.: só `SMTPException`) ou chamar a integração depois do commit sem isolá-la | A falha escapa (ex.: `UnicodeEncodeError`) e a rota devolve 500 com o registro já gravado. A fronteira do service captura tudo, registra e devolve `False` (P-17). |
+| Deixar o processo do servidor rodando | Sempre encerre o grupo de processos que você iniciou (app e fakes). |
 | Introduzir dependência pesada nova | Prefira a stdlib e o que o framework já traz (ex.: hashing do Werkzeug, `crypto.scrypt` do Node). |

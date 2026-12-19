@@ -88,6 +88,18 @@ Confira a contagem: nenhum resultado pode vir de dependências instaladas. Se vi
 
 Inclua prefixos de `Blueprint(url_prefix=...)` / `app.use('/prefix', router)`. Arquivos `.http`, coleções Postman ou o README podem trazer exemplos de payload — use-os na validação.
 
+## 6b. Inventário de integrações externas
+
+Toda chamada de rede para fora da app: e-mail (SMTP), webhook, gateway de pagamento, API HTTP de terceiros, fila. Registre `tipo → arquivo:linha → configuração (host/porta/credenciais, de onde vêm) → gatilho (rota que dispara, ou "nunca chamada")`.
+
+```bash
+grep -rnE "smtplib|nodemailer|requests\.|httpx|urllib\.request|urlopen\(|fetch\(|axios|https?\.request\(|boto3|stripe|twilio|pika|amqp|kafka" $EXCL --include='*.py' --include='*.js' --include='*.ts' .
+```
+
+- Integração **simulada** (só `print`/log, sem rede) também entra, marcada como `simulada`: a Fase 3 não precisa de fake para ela.
+- Integração que existe mas **nunca é chamada** entra com gatilho "nunca chamada". Se a refatoração for ligá-la a uma rota, a Fase 3 a valida com o destino configurado (SKILL.md §3.4.6).
+- Sem integrações: escreva `none`.
+
 ## 7. Domínio da aplicação
 
 Infira pelo vocabulário de tabelas, rotas e models. Descreva em uma linha: **tipo de aplicação + entidades principais**, usando os nomes que aparecem no código. Exemplos de formato:
@@ -114,4 +126,5 @@ Justifique com 1 evidência (ex.: "`<Arquivo>.js` cria schema, faz seed e regist
 - [ ] Classificação da arquitetura com evidência
 - [ ] Número de arquivos e LOC conferidos com `wc -l` (e quantos foram lidos por completo, se houve amostragem)
 - [ ] Inventário completo de endpoints com arquivo:linha
+- [ ] Inventário de integrações externas (tipo, arquivo:linha, config, gatilho) ou `none`
 - [ ] Comando de start e porta

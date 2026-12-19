@@ -33,6 +33,7 @@ Escala de severidade:
 | AP-13 | Validação de entrada ausente ou duplicada | MEDIUM | P-15 |
 | AP-14 | Uso de API deprecated / obsoleta | MEDIUM | P-12 |
 | AP-15 | Lógica / serialização duplicada | MEDIUM | P-15 |
+| AP-19 | Integração externa frágil (mensagem montada à mão, sem timeout, falha que derruba a requisição) | MEDIUM (HIGH se a falha derruba a requisição) | P-17 |
 | AP-16 | Magic numbers e strings soltas | LOW | P-13 |
 | AP-17 | `print`/`console.log` como logging | LOW | P-14 |
 | AP-18 | Nomes ruins, imports mortos e estilo obsoleto | LOW | P-16 |
@@ -184,6 +185,8 @@ grep -rnE "^\s+(for |.*\.forEach\(|.*\.map\()" -A6 <arquivo> | grep -E "execute|
 - Ausência de `@app.errorhandler` / middleware `(err, req, res, next)`.
 - Middlewares mal usados: error handler registrado **antes** das rotas (Express) e por isso nunca acionado; middleware que responde sem chamar `next()` ou chama `next()` depois de responder; autenticação/CORS/parsing repetidos em cada handler em vez de registrados uma vez; middleware global fazendo trabalho de uma rota só.
 
+**Não é finding quando:** o `except Exception` (ou `catch` sem filtro) fica na **fronteira de um service de integração** (e-mail, webhook, gateway chamado depois do commit), registra a falha com `logger.exception`/`logger.error` e devolve um resultado explícito. Esse é o padrão P-17; estreitar esse `except` deixa escapar erros de codificação, TLS ou protocolo para a requisição.
+
 ## AP-13 — Validação de entrada ausente ou duplicada · MEDIUM
 
 **Sinais:**
@@ -218,6 +221,27 @@ Se nada for encontrado, escreva no relatório: "Nenhuma API deprecated detectada
 **Sinais:**
 - O mesmo bloco (montar dict de entidade, calcular "atrasado", validar e-mail) em 2+ lugares.
 - Método no model que faz a mesma coisa (`to_dict`, `is_overdue`) mas é ignorado pelas rotas.
+
+## AP-19 — Integração externa frágil · MEDIUM (HIGH se a falha derruba a requisição)
+
+Integração = qualquer chamada de rede para fora da app: e-mail (SMTP), webhook, gateway de pagamento, API HTTP de terceiros, fila. Registre cada uma no inventário de integrações da Fase 1 (`project-analysis.md` §6b), **mesmo que hoje ela nunca seja chamada**: se a Fase 3 for ligá-la a uma rota, ela precisa estar correta.
+
+**Sinais:**
+- Mensagem de protocolo montada à mão por string: `f"Subject: {s}\n\n{b}"` passado a `smtplib.sendmail`, cabeçalhos concatenados, JSON por concatenação (`'{"x":' + v + '}'`). Em Python, `sendmail` com `str` só aceita ASCII: assunto ou corpo com acento (`"Notificação"`, `"Olá"`) lança `UnicodeEncodeError` e o e-mail nunca sai. Faltam também `From`/`To`/`Date`, e um `\n` vindo do usuário injeta cabeçalhos.
+- Chamada de rede sem timeout: `smtplib.SMTP(host, port)` sem `timeout=`, `requests.post(url)` sem `timeout`, `fetch(url)` sem `signal`.
+- Efeito colateral (notificação, webhook) chamado **depois do commit** sem isolar a falha: a exceção sobe para a rota e o cliente recebe 5xx com a operação já gravada (e, se repetir o request, duplica o registro). Um `except` estreito na integração (ex.: só `SMTPException`/`OSError`) tem o mesmo efeito, porque `UnicodeEncodeError`/`ValueError` passam.
+- Falha engolida sem rastro (`except Exception: pass`, `print`), remetente vazio ou fixo, host/credenciais fixos (os segredos também são AP-02).
+
+```bash
+grep -rnE "smtplib|sendmail\(|send_message\(|nodemailer|requests\.(get|post|put|patch|delete)\(|httpx\.|urlopen\(|fetch\(|axios|https?\.request\(" $EXCL --include='*.py' --include='*.js' --include='*.ts' .
+grep -rnE "Subject: |\\\\n\\\\n" $EXCL --include='*.py' --include='*.js' --include='*.ts' .
+```
+
+**Severidade:** MEDIUM. Passa a **HIGH** quando a falha da integração devolve erro ao cliente depois de a operação principal ter sido gravada, ou quando a integração é a própria operação (cobrança) e a falha deixa dados inconsistentes. Escreva o *Impact* como cenário observável: "com SMTP configurado, `POST /<recurso>` com `<dono>_id` grava o registro, o envio lança `UnicodeEncodeError` e a resposta é 500".
+
+**Não é finding quando:** a integração é simulada (só registra em log, sem rede); ou já segue o P-17 (mensagem pela API do formato, timeout, falha capturada na fronteira com log e resultado explícito).
+
+**Recomendação:** Playbook P-17. Na Fase 3 ela é validada com o destino **configurado** apontando para um fake local (SKILL.md §3.4.6), não só no modo "não configurado".
 
 ## AP-16 — Magic numbers e strings soltas · LOW
 
