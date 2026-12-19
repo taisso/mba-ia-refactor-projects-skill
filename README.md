@@ -523,11 +523,11 @@ A skill está em `.claude/skills/refactor-arch/`, com cópias idênticas nos tr�
 refactor-arch/
 ├── SKILL.md                          # orquestração das 3 fases, regras invioláveis, erros comuns
 └── references/
-    ├── project-analysis.md           # Fase 1 — detecção de linguagem, framework, banco, domínio, endpoints
-    ├── anti-patterns-catalog.md      # Fase 2 — 18 anti-patterns com sinais de detecção e severidade
+    ├── project-analysis.md           # Fase 1 — detecção de linguagem, framework, banco, domínio, endpoints, integrações externas
+    ├── anti-patterns-catalog.md      # Fase 2 — 19 anti-patterns com sinais de detecção e severidade
     ├── audit-report-template.md      # Fase 2 — formato exato do relatório
     ├── mvc-guidelines.md             # Fase 3 — camadas, regras de dependência, estruturas-alvo por stack
-    └── refactoring-playbook.md       # Fase 3 — 16 transformações com código antes/depois
+    └── refactoring-playbook.md       # Fase 3 — 17 transformações com código antes/depois
 ```
 
 | Área de conhecimento exigida | Arquivo |
@@ -540,12 +540,13 @@ refactor-arch/
 
 ### Decisões de design
 
-- **`SKILL.md` como orquestrador enxuto (~210 linhas).** Ele define *o que* fazer em cada fase e *quando parar*; o conhecimento de domínio fica nas referências. Cada fase manda ler apenas os arquivos de que precisa, o que mantém o contexto pequeno.
+- **`SKILL.md` como orquestrador enxuto (~230 linhas).** Ele define *o que* fazer em cada fase e *quando parar*; o conhecimento de domínio fica nas referências. Cada fase manda ler apenas os arquivos de que precisa, o que mantém o contexto pequeno.
 - **Só Markdown, sem scripts nem hooks.** Um script de detecção ou refatoração ficaria preso a uma stack (ler `requirements.txt` não serve para Node). O agente executa as heurísticas com as ferramentas que já tem (`grep`, `curl`, leitura de arquivos). Hooks são automação do harness, não parte de uma skill, e a pausa da Fase 2 é garantida pela própria instrução.
 - **Frontmatter só com campos da especificação aberta de Agent Skills** (`name`, `description`, `compatibility`, `metadata`). A skill modifica o projeto inteiro, então a `description` e o Quick Start dizem que ela só roda a pedido explícito do usuário; mesmo se acionada, nada é alterado antes da confirmação `[y/n]` da Fase 2.
 - **Caminho do relatório por argumento** (`/refactor-arch ../reports/audit-project-1.md`). A skill não precisa saber que existe um "projeto 1"; o padrão é `audit-report.md` na raiz.
 - **Regras invioláveis no topo:** nada é modificado antes do `y`; todo finding tem linha conferida; o contrato HTTP é preservado (com exceções explícitas: dados sensíveis, endpoints perigosos, corpo de erro padronizado); a Fase 3 só termina com validação executada.
 - **Validação por baseline.** Antes de mudar qualquer linha, a Fase 3 sobe a aplicação original e grava as respostas de todos os endpoints do inventário; depois da refatoração, repete os mesmos requests e compara status e chaves do JSON.
+- **Integrações validadas com o destino configurado.** A Fase 1 inventaria as integrações externas (e-mail, webhook, gateway). Na Fase 3, cada integração real é exercitada contra um fake local do protocolo (SMTP com `aiosmtpd`, fora do projeto): entrega com acentos, fake fora do ar e integração não configurada. Testar só no modo "não configurado" deixava passar mensagem malformada e exceção fora do `except`.
 - **Blocos de saída fixos** (`PHASE 1: PROJECT ANALYSIS`, `ARCHITECTURE AUDIT REPORT`, `PHASE 3: REFACTORING COMPLETE`) para que a saída seja comparável entre execuções e projetos.
 
 ### Anti-patterns do catálogo e por quê
@@ -570,8 +571,9 @@ refactor-arch/
 | AP-16 | Magic numbers | LOW | Faixas de desconto, limites, listas de status. |
 | AP-17 | `print`/`console.log` como logging | LOW | Notificações "simuladas" com print. |
 | AP-18 | Nomes ruins, imports mortos | LOW | `u`, `e`, `p`, `cc`; `import os, sys, json` sem uso. |
+| AP-19 | Integração externa frágil | MEDIUM (HIGH se a falha derruba a requisição) | E-mail montado com f-string e enviado com `sendmail` (só ASCII), sem timeout, falha que vira 500 depois do commit. Veio da revisão do Projeto 3. |
 
-Cada entrada traz sinais de detecção concretos (padrões de código e comandos `grep` de partida), casos em que **não** é finding (para reduzir falsos positivos) e o padrão do playbook que corrige (P-01 a P-16).
+Cada entrada traz sinais de detecção concretos (padrões de código e comandos `grep` de partida), casos em que **não** é finding (para reduzir falsos positivos) e o padrão do playbook que corrige (P-01 a P-17).
 
 ### Como a skill ficou agnóstica de tecnologia
 
@@ -595,6 +597,8 @@ Cada entrada traz sinais de detecção concretos (padrões de código e comandos
 | 2ª revisão: findings CRITICAL/HIGH seguiam valendo no código gerado. No Projeto 3, `PUT /users/<id>` trocava a senha sem autenticação (tomada da conta do admin). No Projeto 1, usuários, pedidos e alteração de produtos seguiam abertos a anônimos, e cancelar um pedido não devolvia o estoque. Causa: o AP-10 recomendava "no mínimo proteger as rotas administrativas", o P-06 só tinha `require_admin`, o P-09 não tinha padrão de efeito inverso e a Fase 3 marcava ✓ pela ação feita, sem conferir a consequência | AP-06/AP-10 exigem proteção de **cada rota citada** e listam a rota com seu nível. O P-06 ganhou a matriz de acesso (público / autenticado / dono ou admin / admin), com `require_auth` e `require_self_or_admin`: a proteção vale para a rota inteira e campos de privilégio exigem admin. O P-09b devolve o estoque na transição para `cancelado`, na mesma transação. O template pede *Impact* como cenário observável, e a Fase 3 reproduz cada cenário no original e só dá ✓ quando ele deixa de acontecer (`skill-validator`: 96/100). Os três projetos foram restaurados ao código legado (commit `6d1ce62`) e a skill rodou de novo em todos. |
 | Conferência da 2ª rodada contra o enunciado: no Projeto 2 a Fase 1 rodou, mas o bloco `PHASE 1: PROJECT ANALYSIS` não foi impresso (o agente foi direto ao relatório). No Projeto 3 a Fase 3 achou um falso positivo e reescreveu o relatório, inserindo `F-06 [WITHDRAWN]` entre dois HIGH (quebrava a ordem e o template, e o arquivo deixava de ser a saída da Fase 2) | A mensagem final da Fase 2 passou a ter três partes obrigatórias, nesta ordem: bloco `PHASE 1`, relatório e pergunta `[y/n]`. Nova regra inviolável: depois do `y` o relatório não muda; falso positivo comprovado na baseline vai para a seção `## Phase 3 notes`, acrescentada ao fim (formato no template). Duas linhas novas em "Erros comuns" (`skill-validator`: 96/100). Projetos 2 e 3 restaurados ao legado e executados de novo: nos dois, a pausa mostrou PHASE 1 → relatório → `[y/n]`, e o relatório do Projeto 3 ficou intacto (não houve falso positivo). |
 | Avaliação da skill com o harness-eval (dois juízes LLM independentes, mais armadilhas plantadas) e revisão contra o enunciado: os `grep` sem aspas falhavam no zsh e, no bash, varriam `.venv`/`node_modules` (23 de 45 e 17 de 20 resultados vinham de dependências); a Fase 2 precisava da matriz de acesso, que só existia no playbook (Fase 3); literais dos 3 projetos no texto da skill; MEDIUM/LOW sem regra de correção; fronteira AP-06/AP-10 e escopo do AP-14 ambíguos; Quick Start, `$ARGUMENTS` e frontmatter presos ao Claude Code | Greps em bash com `--include` entre aspas e `$EXCL`; matriz de acesso movida para o catálogo; exemplos neutros; passo 3.2.5 e linha `All MEDIUM/LOW findings addressed`; fronteira explícita (tomada de conta e dado sensível → AP-06); AP-14 só com API deprecated de fato; ordem única de execução no SKILL.md §3.3; skill sem comandos ou campos de uma ferramenta específica. Os relatórios em `reports/` foram gerados com a versão anterior; o conteúdo segue válido (AP-10 já era HIGH e os MEDIUM/LOW já tinham sido corrigidos nas execuções). |
+| 3ª revisão: no Projeto 3, com SMTP configurado, `POST /tasks` com `user_id` respondia 500 depois de gravar a task, e o e-mail nunca saía. O `send_email` gerado passava `f"Subject: ..."` com acento ("atribuída", "Olá") ao `sendmail`, que só aceita ASCII. O `except (SMTPException, OSError)` não pegava o `UnicodeEncodeError`, e a Fase 3 só tinha testado com SMTP desligado | Catálogo ganhou o AP-19 (integração externa frágil), e o AP-12 abriu exceção para o `except Exception` na fronteira da integração. Playbook ganhou o P-17: `EmailMessage` + `send_message`, timeout, `SMTP_FROM`/`SMTP_STARTTLS` vindos da config e falha registrada em log com retorno `False`, sem derrubar a requisição. A Fase 1 passou a inventariar as integrações, e o passo 3.4.6 da Fase 3 exercita cada uma contra um fake local: entrega com acentos, STARTTLS, fake fora do ar e integração não configurada (commit `c12c9b0`). |
+| Na reexecução, o verificador independente achou outra regressão: o seed do Projeto 3 voltou a criar o admin com senha `'1234'` (a rodada anterior usava `SEED_*`). O AP-02 dizia só "seeds com senhas reais", e o agente não registrou o seed | AP-02 passou a nomear seed com senha literal (script ou SQL no boot), com `grep`s que pegam os três legados; P-02 ganhou o antes/depois com `SEED_*`; linha nova em "Erros comuns" (commit `cfdb3ae`, `skill-validator` 96/100). O Projeto 3 voltou ao legado e a skill rodou de novo do zero: o F-04 inclui `seed.py:19,26,33` e o F-14 (AP-19) aponta o SMTP. Os Projetos 1 e 2 não foram reexecutados: os `grep` do AP-19 não acham integração de rede neles (notificação e pagamento são simulados, só log), e os relatórios deles já registravam a senha do seed no AP-02, com o código já usando `SEED_*`. |
 | Encerrar servidores de teste sem matar outros processos | Regra na skill: iniciar com `setsid` e encerrar o grupo pelo PID, nunca `pkill` por nome. |
 
 ## C) Resultados
@@ -605,9 +609,11 @@ Cada entrada traz sinais de detecção concretos (padrões de código e comandos
 |---|---|---|---|---|---|---|---|
 | `code-smells-project` | Python 3.12 + Flask 3.1.1, SQLite (sqlite3 cru) | E-commerce API (produtos, usuários, pedidos, relatório de vendas) | 6 | 4 | 5 | 3 | **18** |
 | `ecommerce-api-legacy` | Node.js + Express ^4.18.2, SQLite em memória (sqlite3, callbacks) | LMS com checkout (usuários, cursos, matrículas, pagamentos, logs de auditoria) | 5 | 5 | 5 | 3 | **18** |
-| `task-manager-api` | Python 3.12 + Flask 3.0.0, SQLite via Flask-SQLAlchemy | Task Manager (tarefas, categorias, usuários, relatórios) | 5 | 3 | 5 | 3 | **16** |
+| `task-manager-api` | Python 3.12 + Flask 3.0.0, SQLite via Flask-SQLAlchemy | Gerenciador de tarefas (tasks, users, categories) | 5 | 3 | 6 | 3 | **17** |
 
-Relatórios completos: [`reports/audit-project-1.md`](reports/audit-project-1.md), [`reports/audit-project-2.md`](reports/audit-project-2.md), [`reports/audit-project-3.md`](reports/audit-project-3.md). Todos os problemas da Análise Manual foram encontrados pela skill, que ainda achou outros (ex.: quantidade negativa no pedido aumenta o estoque; login sem corpo gera 500; no Projeto 2, checkout com e-mail já cadastrado matricula a conta de outra pessoa sem pedir a senha).
+Relatórios completos: [`reports/audit-project-1.md`](reports/audit-project-1.md), [`reports/audit-project-2.md`](reports/audit-project-2.md), [`reports/audit-project-3.md`](reports/audit-project-3.md). Todos os problemas da Análise Manual foram encontrados pela skill, que ainda achou outros (ex.: quantidade negativa no pedido aumenta o estoque; login sem corpo gera 500; no Projeto 2, checkout com e-mail já cadastrado matricula a conta de outra pessoa sem pedir a senha; no Projeto 3, e-mail montado com string que falharia com qualquer acento).
+
+O relatório do Projeto 3 foi gerado com a versão atual da skill (19 anti-patterns, 17 padrões). Os dos Projetos 1 e 2 vieram da versão anterior: o que mudou desde então (AP-19 e a regra explícita de seed) não altera os achados deles (ver Desafios).
 
 ### Estrutura antes × depois
 
@@ -653,12 +659,13 @@ src/utils.js                  src/config/{index,constants}.js
 ANTES                         DEPOIS
 app.py                        app.py                      # create_app(): composition root
 database.py                   database.py
-seed.py                       seed.py                     # usa create_app(); senhas via SEED_*
-models/{task,user,category}   models/{task,user,category} # serialização segura, scrypt, SQLAlchemy 2.x
+seed.py                       seed.py                     # usa create_app(); senhas via SEED_* ou geradas
+models/{task,user,category}   models/{task,user,category} # serialização segura, agregações, SQLAlchemy 2.x
 routes/{task,user,report}     routes/{task,user,report,category,system}_routes.py   # só binding HTTP
-services/notification         services/{notification,password,token}_service.py
+services/notification         services/notification_service.py   # EmailMessage, timeout, falha isolada (P-17)
+                              services/{password,token}_service.py                  # scrypt; token assinado
 utils/helpers.py (sem uso)    utils/time.py               # substitui datetime.utcnow()
-                              controllers/{task,user,category,report}_controller.py, validators.py   # novo
+                              controllers/{task,user,category,report}_controller.py, validators.py, access.py   # novo
                               config/{settings,constants}.py                                        # novo
                               middlewares/{error_handler,auth}.py                                   # novo
                               errors.py, .env.example                                                # novo
@@ -674,13 +681,25 @@ Além disso, cada finding CRITICAL/HIGH ganhou **cenários de Impact**: a conseq
 |---|---|---|---|---|
 | 1 | `python app.py` ✓ | 29/34 | 25/25 ✓ | `/admin/query` removido; `senha` fora de `/usuarios`; `secret_key`/`db_path`/`debug` fora do `/health`; `token` novo no login; entrada inválida que dava 500 agora dá 400 |
 | 2 | `npm start` ✓ | 8/8 nos status (a mensagem do `DELETE` mudou, e o relatório depois dele não mostra mais alunos "Unknown") | 18/18 ✓ | rotas admin exigem `Authorization: Bearer <ADMIN_TOKEN>`; checkout com e-mail existente exige a senha da conta; `DELETE` apaga os dependentes e dá 404 para id inexistente |
-| 3 | `python app.py` ✓ | 43/43 nos status (39 idênticos também em chaves e valores) | 16/16 ✓ | campo `password` (hash) removido de usuário/login (4 requests); `token` assinado no lugar de `fake-jwt-token-<id>` |
+| 3 | `python app.py` ✓ | 42/44 idênticos em status e corpo (ignorando campos voláteis e o `password` removido); as 2 diferenças são 500 → 400 | 26/26 ✓ | campo `password` (hash) removido de usuário/login; `token` assinado no lugar de `fake-jwt-token-<id>`; entrada inválida que dava 500 com a página de debug agora dá 400 JSON |
+
+**Integrações externas (passo 3.4.6).** Só o Projeto 3 tem integração de rede real: e-mail SMTP de atribuição de task. Nos Projetos 1 e 2, notificação e gateway de pagamento são simulados (só log). A skill subiu um servidor SMTP falso (`aiosmtpd`) fora do projeto e apontou a app para ele pelo ambiente:
+
+| Cenário | `POST /tasks` com `user_id` | Resultado |
+|---|---|---|
+| SMTP sem TLS | 201 (e `PUT` reatribuindo: 200) | 2 e-mails recebidos; assunto `Nova task atribuída: ...` e corpo `Olá ...` decodificados com os acentos; remetente de `SMTP_FROM` |
+| SMTP com STARTTLS (certificado verificado) | 201 | e-mail recebido |
+| Servidor SMTP fora do ar | 201 | task gravada uma vez; `Falha ao enviar e-mail` + `ConnectionRefusedError` no log |
+| SMTP não configurado | 201 | log `SMTP não configurado; e-mail ... não enviado` |
+
+O mesmo verificador independente, rodado contra a refatoração anterior (a que o revisor testou), reproduz o defeito: 500 com STARTTLS e nenhum e-mail entregue (`check-project3-previous.txt`).
 
 Logs completos em [`reports/evidence/`](reports/evidence/):
 - `baseline-project-N.txt`: requests e cenários de Impact contra o original.
-- `after-project-N.txt`: os mesmos requests e cenários contra o código refatorado (no Projeto 2, também os cenários de banco do harness).
+- `after-project-N.txt`: os mesmos requests e cenários contra o código refatorado (no Projeto 2, também os cenários de banco do harness; no Projeto 3, também a comparação com a baseline e a integração SMTP).
 - `skill-phase3-project-N.txt`: bloco `PHASE 3: REFACTORING COMPLETE` gerado pela skill.
-- `independent-check.txt`: verificação independente (abaixo).
+- `independent-check.txt`: verificação independente dos três projetos (abaixo).
+- `scripts/check_project3.py`: script da verificação independente do Projeto 3 (controle de acesso e SMTP); `check-project3-after.txt` é a saída contra o código atual e `check-project3-previous.txt` a saída contra a refatoração anterior.
 
 Trecho do log do Projeto 2 (antes: `Processando cartão 4111222233334444 na chave pk_live_1234567890abcdef`):
 
@@ -690,7 +709,7 @@ Trecho do log do Projeto 2 (antes: `Processando cartão 4111222233334444 na chav
 [2026-12-16T17:17:23.716Z] INFO Processando pagamento de 497 no cartão final 4444
 ```
 
-Checagens de segurança e de regra de negócio (antes = código legado, depois = código gerado pela skill). As linhas marcadas com † reproduzem os problemas apontados na revisão. O resultado "depois" foi conferido por um script independente, escrito fora da execução da skill, que sobe cada app com banco temporário: 60/60 checks OK nos três projetos ([`reports/evidence/independent-check.txt`](reports/evidence/independent-check.txt)).
+Checagens de segurança e de regra de negócio (antes = código legado, depois = código gerado pela skill). As linhas marcadas com † reproduzem os problemas apontados na 2ª revisão; as marcadas com ‡, o da 3ª revisão (SMTP). O resultado "depois" foi conferido por um script independente, escrito fora da execução da skill, que sobe cada app com banco temporário (e, no Projeto 3, servidores SMTP falsos): 84/84 checks OK nos três projetos ([`reports/evidence/independent-check.txt`](reports/evidence/independent-check.txt)).
 
 | Projeto | Teste | Antes | Depois |
 |---|---|---|---|
@@ -711,11 +730,16 @@ Checagens de segurança e de regra de negócio (antes = código legado, depois =
 | 2 | Checkout com o e-mail de outro usuário e senha errada | 200, matrícula criada na conta dele | 401 |
 | 3 † | `PUT /users/1 {"password":"x"}` anônimo e depois login do admin com `x` | 200 e login aceito (conta do admin tomada) | 401; login com `x` recusado; senha original continua valendo |
 | 3 | `PUT /users/1` com token de outro usuário / `PUT /users/<próprio> {"role":"admin"}` | 200 / 200 | 403 / 403 |
-| 3 | `DELETE /users/<id>` sem token / usuário comum | 200 | 401 / 403 |
-| 3 | `DELETE /tasks/1` (task do admin) por usuário comum | 200, task apagada | 403 |
+| 3 | `DELETE /users/<id>` sem token / usuário comum apagando outra conta | 200 | 401 / 403 |
+| 3 | `PUT`/`DELETE /tasks/<id>` (task do admin) por usuário comum | 200, task alterada/apagada | 403 |
+| 3 | `GET /tasks` (listagem global) por usuário comum | 200, tasks de todos | 403; as próprias via `GET /users/<id>/tasks` (200), as de outro usuário: 403 |
 | 3 | `POST /categories` e `GET /reports/summary` por usuário comum | 201 / 200 | 403 / 403 |
 | 3 | `Authorization: Bearer fake-jwt-token-1` | aceito (formato falso) | 401 |
-| 3 | `POST /users` com `role=admin` anônimo / usuário comum | 201 / 201 | 401 / 403 |
+| 3 | `POST /users` com `role=admin` anônimo / usuário comum | 201 / 201 | 403 / 403, nenhuma conta criada |
+| 3 | Login do admin com a senha do seed antigo (`1234`) | 200 | 401 (senha vem de `SEED_ADMIN_PASSWORD` ou é gerada) |
+| 3 ‡ | `POST /tasks` com `user_id`, SMTP com STARTTLS, título com acento | legado: notificação nunca chamada; refatoração anterior: **500 com a task já gravada**, e-mail não sai | 201, e-mail entregue com os acentos |
+| 3 ‡ | Idem, SMTP sem TLS | refatoração anterior: 201, nenhum e-mail (STARTTLS incondicional) | 201, e-mail entregue; remetente de `SMTP_FROM` |
+| 3 ‡ | Idem, servidor SMTP fora do ar | — | 201, task gravada uma vez, falha no log |
 
 ### Mudanças de comportamento intencionais
 
@@ -736,14 +760,16 @@ Checagens de segurança e de regra de negócio (antes = código legado, depois =
 - **Projeto 3:**
   - O login devolve um token assinado com expiração.
   - Toda rota fora de `/`, `/health`, `/login` e `POST /users` exige token, conforme a matriz do F-01/F-06:
-    - `PUT /users/<id>`, inclusive a troca de senha, só pelo dono ou por admin; `role` e `active` só por admin.
+    - `GET`/`PUT`/`DELETE /users/<id>`, inclusive a troca de senha, só pelo dono ou por admin; `role` e `active` só por admin.
     - `POST /users` com `role` diferente de `user` só por admin.
-    - `PUT`/`DELETE /tasks/<id>` só pelo dono da task ou por admin. Quem não é admin só cria ou atribui tasks para si mesmo.
-    - Categorias (escrita), `GET /users` e relatório geral só por admin; `/reports/user/<id>` pelo dono ou admin.
+    - Listagens globais (`GET /tasks`, `/tasks/search`, `/tasks/stats`, `GET /users`) e relatório geral só por admin. Cada usuário vê as próprias tasks em `GET /users/<id>/tasks` e o próprio relatório em `/reports/user/<id>`.
+    - `GET`/`PUT`/`DELETE /tasks/<id>` só pelo dono da task ou por admin. Quem não é admin só cria tasks para si mesmo (sem `user_id`, a task fica com ele) e não reatribui.
+    - Categorias: leitura para autenticados, escrita só por admin.
   - As senhas dos usuários do seed vêm de `SEED_ADMIN_PASSWORD`, `SEED_USER_PASSWORD` e `SEED_MANAGER_PASSWORD`. Sem elas, `seed.py` gera senhas aleatórias e as mostra no terminal.
-  - Atribuir uma task passa a disparar a notificação, que antes existia mas nunca era chamada.
+  - Atribuir ou reatribuir uma task envia e-mail ao responsável quando `SMTP_HOST` está definido (antes o service existia, mas nunca era chamado). Falha no envio fica no log e não muda a resposta. Variáveis novas: `SMTP_FROM`, `SMTP_STARTTLS` e `SMTP_TIMEOUT`.
   - Hashes MD5 existentes são migrados para scrypt no próximo login.
-  - Erros saem sempre em JSON `{"error": ...}`.
+  - Erros saem sempre em JSON `{"error": ...}`, inclusive 404/405/415. Entrada de tipo inválido dá 400 em vez de 500.
+  - Debug desligado por padrão e servidor em `127.0.0.1` (ajustável por `FLASK_DEBUG` e `HOST`).
 
 ### Checklist de validação
 
@@ -758,7 +784,7 @@ Checagens de segurança e de regra de negócio (antes = código legado, depois =
 | Relatório segue o template | ✓ | ✓ | ✓ |
 | Cada finding tem arquivo e linhas exatos | ✓ | ✓ | ✓ |
 | Findings ordenados por severidade | ✓ | ✓ | ✓ |
-| Mínimo de 5 findings | ✓ (18) | ✓ (18) | ✓ (16) |
+| Mínimo de 5 findings | ✓ (18) | ✓ (18) | ✓ (17) |
 | Detecção de APIs deprecated | ✓ | ✓ | ✓ |
 | Pausa e pede confirmação antes da Fase 3 | ✓ | ✓ | ✓ |
 | **Fase 3 — Refatoração** | | | |
@@ -771,7 +797,8 @@ Checagens de segurança e de regra de negócio (antes = código legado, depois =
 | Entry point claro | ✓ | ✓ | ✓ |
 | Aplicação inicia sem erros | ✓ | ✓ | ✓ |
 | Endpoints originais respondem corretamente | ✓ | ✓ | ✓ |
-| Impact de cada CRITICAL/HIGH deixou de acontecer | ✓ (25/25) | ✓ (18/18) | ✓ (16/16) |
+| Impact de cada CRITICAL/HIGH deixou de acontecer | ✓ (25/25) | ✓ (18/18) | ✓ (26/26) |
+| Integrações externas exercitadas com fake local | n/a (notificação simulada) | n/a (gateway simulado) | ✓ (SMTP: entrega, STARTTLS, fora do ar, não configurado) |
 
 ### Observações sobre stacks diferentes
 
@@ -779,6 +806,7 @@ Checagens de segurança e de regra de negócio (antes = código legado, depois =
 - **Projeto desestruturado × parcialmente organizado.** Nos projetos 1 e 2 a skill criou a estrutura do zero (`src/`). No projeto 3 classificou a arquitetura como "parcialmente em camadas" (as pastas existem, mas as rotas concentram validação, regra, consultas e serialização), manteve `models/`, `routes/` e `services/` e introduziu apenas o que faltava (controllers, config, middlewares), seguindo a seção específica do guideline.
 - **Entry point preservado.** `python app.py` e `npm start` continuam funcionando sem mudar o manifesto; no Node, `src/app.js` continua sendo o entry point e o composition root `createApp({ db, config })` foi para `src/server.js`.
 - **Mesma matriz de acesso, níveis diferentes por domínio.** No Projeto 1 há login de cliente, então aparecem os quatro níveis (público, autenticado, dono ou admin, admin). No Projeto 2 não existe login de usuário final, e as rotas protegidas usam só o nível admin (token de configuração). No Projeto 3 o login já existia (com token falso) e passou a emitir token assinado; a matriz usa autenticado, dono ou admin, e admin.
+- **Integrações:** a Fase 1 classifica cada integração como real ou simulada. Só a real (SMTP no Projeto 3) passa pelo fake local na Fase 3; as simuladas (notificação no Projeto 1, gateway no Projeto 2) só precisam não vazar dados no log.
 - **Dependências:** nenhuma biblioteca nova. Hashing com Werkzeug (Python) e `crypto.scrypt` (Node); tokens com `itsdangerous`, que já vem com o Flask.
 
 ## D) Como Executar
@@ -838,7 +866,17 @@ curl -s -o /dev/null -w '%{http_code}\n' -X PUT -H 'Content-Type: application/js
   -d '{"password":"x"}' localhost:5000/users/1                     # 401: ninguém troca a senha do admin
 TOKEN=$(curl -s -X POST -H 'Content-Type: application/json' \
   -d '{"email":"joao@email.com","password":"1234"}' localhost:5000/login | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
-curl -s -H "Authorization: Bearer $TOKEN" localhost:5000/tasks     # 200
+curl -s -H "Authorization: Bearer $TOKEN" localhost:5000/tasks     # 200 (admin)
+
+# Projeto 3 — notificação com SMTP configurado (servidor falso fora do projeto)
+python3 -m venv /tmp/smtp-fake && /tmp/smtp-fake/bin/pip install -q aiosmtpd
+/tmp/smtp-fake/bin/python -u -m aiosmtpd -n -l 127.0.0.1:2525 &     # imprime cada e-mail (assunto em RFC 2047: =?utf-8?q?...?=)
+SMTP_HOST=127.0.0.1 SMTP_PORT=2525 SMTP_STARTTLS=0 SMTP_FROM=noreply@localhost SECRET_KEY=dev .venv/bin/python app.py
+curl -s -w '\n%{http_code}\n' -X POST -H 'Content-Type: application/json' -H "Authorization: Bearer $TOKEN" \
+  -d '{"title":"Revisão de código","user_id":2}' localhost:5000/tasks   # 201; o e-mail aparece no servidor falso
+
+# Verificação independente do Projeto 3 (acesso + SMTP com e sem TLS, fora do ar, não configurado)
+cd .. && python3 reports/evidence/scripts/check_project3.py "$PWD/task-manager-api" "$PWD/task-manager-api/.venv/bin/python" /tmp/smtp-fake/bin/python
 ```
 
 As variáveis de ambiente de cada projeto estão documentadas no respectivo `.env.example`. Para comparar com o comportamento original, as respostas de antes da refatoração estão em `reports/evidence/baseline-project-N.txt`.
