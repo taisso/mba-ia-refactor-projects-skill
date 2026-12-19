@@ -1,93 +1,117 @@
-# Projeto 3 — saída final da Fase 3, como a skill gerou
+# Projeto 3 — saída final da Fase 3, como a skill gerou (execução de 2026-12-19)
 
 ================================
 PHASE 3: REFACTORING COMPLETE
 ================================
 ## New Project Structure
 task-manager-api/
-├── app.py                      # composition root: create_app() + python app.py
-├── seed.py                     # usa create_app(); senhas via SEED_*
+├── app.py                 # create_app(): composition root; python app.py
 ├── database.py
-├── errors.py
+├── errors.py              # AppError, ValidationError, Unauthorized, Forbidden, NotFound, Conflict
+├── seed.py                # usa create_app(); senhas via SEED_* ou geradas
+├── requirements.txt
 ├── .env.example
-├── config/{settings.py, constants.py}
-├── models/{task.py, user.py, category.py}
-├── controllers/{validators.py, task_controller.py, user_controller.py, category_controller.py, report_controller.py}
-├── routes/{task_routes.py, user_routes.py, category_routes.py, report_routes.py, system_routes.py}
-├── services/{notification_service.py, password_service.py, token_service.py}
-├── middlewares/{auth.py, error_handler.py}
-└── utils/time.py               # utils/helpers.py removido (código morto)
+├── config/      settings.py, constants.py
+├── models/      task.py, user.py, category.py
+├── controllers/ task_controller.py, user_controller.py, category_controller.py,
+│                report_controller.py, validators.py, access.py
+├── routes/      task_routes.py, user_routes.py, category_routes.py, report_routes.py, system_routes.py
+├── services/    notification_service.py, password_service.py, token_service.py
+├── middlewares/ error_handler.py, auth.py
+└── utils/       time.py
 
 ## Findings addressed
-✓ F-01a PUT /users/<id> → require_self_or_admin (routes/user_routes.py)
-✓ F-01b role/active no PUT → só admin (controllers/user_controller.py:update_user)
-✓ F-01c DELETE /users/<id> → require_admin
-✓ F-01d POST /users com role ≠ user → admin (anônimo 401, não-admin 403)
-✓ F-02a User.to_dict sem password (GET/POST/PUT users e login)
-✓ F-03a Hash scrypt com salt (services/password_service.py)
-✓ F-03b MD5 legado verificado com compare_digest e migrado para scrypt no login
-✓ F-04a SECRET_KEY do ambiente (gerada em runtime com aviso, se ausente)
-✓ F-04b DATABASE_URL do ambiente
-✓ F-04c FLASK_DEBUG/HOST/PORT do ambiente (debug off, 127.0.0.1)
-✓ F-04d SMTP_* do ambiente, injetado no NotificationService
-✓ F-04e Senhas do seed via SEED_* (ou aleatórias)
-✓ F-04f .env.example
-✓ F-05a Categorias em routes/category_routes.py + controllers/category_controller.py
-✓ F-05b Cálculos em controllers/report_controller.py, agregações nos models
-✓ F-06a Token assinado itsdangerous/HMAC com TTL (services/token_service.py)
-✓ F-06b Middleware require_auth/require_admin/require_self_or_admin (middlewares/auth.py)
-✓ F-06c–g, F-06r GET /tasks, /tasks/<id>, /tasks/search, /tasks/stats, /categories e POST /tasks → autenticado
-✓ F-06h–i PUT/DELETE /tasks/<id> → dono da task ou admin
-✓ F-06j, F-06m, F-06o–q GET /users, GET /reports/summary e POST/PUT/DELETE /categories → admin
-✓ F-06k, F-06l, F-06n GET /users/<id>, /users/<id>/tasks e /reports/user/<id> → dono ou admin
-✓ F-06s Rotas públicas mantidas: /, /health, POST /login, POST /users
-✓ F-07a Controllers com o fluxo e as regras de cada caso de uso
-✓ F-07b Rotas só com binding HTTP (nenhum db/query/session em routes/)
-✓ F-07c notify_task_assigned ao criar/reatribuir task
-✓ F-07d process_task_data e helpers mortos removidos
-✓ F-08a create_app(config_overrides, notifier)
-✓ F-08b app.py sem app global; python app.py mantido
-✓ F-08c seed.py via create_app()
-✓ F-08d NotificationService.from_config criado no composition root e injetável
-✓ F-09 Validadores centralizados com checagem de tipo (400 em vez de 500)
-✓ F-10 errors.py + error handler central (JSON {"error"}, log de exceções)
-✓ F-11 selectinload em GET /tasks; GROUP BY em users/categories/stats/summary
-✓ F-12 Task.is_overdue e to_dict únicos; constantes compartilhadas
-✓ F-13 utcnow helper, db.session.get, isinstance (boot com -W error::DeprecationWarning ok)
-✓ F-14 config/constants.py
-✓ F-15 logging em vez de print (print só na saída CLI do seed)
-✓ F-16 Imports e funções mortas removidos, retornos booleanos simplificados
+✓ F-01a GET /users/<id> → dono ou admin (routes/user_routes.py:16)
+✓ F-01b PUT /users/<id> → dono ou admin (routes/user_routes.py:27)
+✓ F-01c role/active → só admin (controllers/user_controller.py:56-57)
+✓ F-01d DELETE /users/<id> → dono ou admin (routes/user_routes.py:33)
+✓ F-01e POST /users público; role ≠ user exige admin (routes/user_routes.py:22; controllers/user_controller.py:43-44)
+✓ F-02a password fora do User.to_dict (e, com isso, de /users/<id>, POST/PUT /users e /login)
+✓ F-03a hash scrypt com salt (services/password_service.py)
+✓ F-03b hash MD5 legado regravado em scrypt no login (controllers/user_controller.py:99-101)
+✓ F-04a SECRET_KEY, DATABASE_URL, FLASK_DEBUG, HOST, PORT via ambiente; chave aleatória com aviso se faltar
+✓ F-04b SMTP_* via ambiente; host e credenciais fixos removidos
+✓ F-04c seed com SEED_*_PASSWORD ou senha gerada e exibida uma vez
+✓ F-04d debug desligado por padrão + .env.example
+✓ F-05a categorias em routes/category_routes.py + controllers/category_controller.py
+✓ F-05b report_routes.py só com relatórios
+✓ F-06a login emite token HMAC assinado (services/token_service.py)
+✓ F-06b middleware valida token, usuário existente e ativo (middlewares/auth.py)
+✓ F-06c GET /tasks, /tasks/search, /tasks/stats, /users, /reports/summary → admin
+✓ F-06d GET/PUT/DELETE /tasks/<id> → dono ou admin; reatribuir exige admin
+✓ F-06e POST /tasks → autenticado; user_id de outro exige admin
+✓ F-06f GET /users/<id>/tasks, /reports/user/<id> → dono ou admin
+✓ F-06g GET /categories → autenticado; POST/PUT/DELETE /categories → admin
+✓ F-07a controllers para task, user, category e report
+✓ F-07b rotas só fazem binding HTTP (nenhum db/query em routes/)
+✓ F-07c notify_task_assigned chamado após o commit ao criar ou reatribuir (controllers/task_controller.py:63,86)
+✓ F-07d process_task_data e utils/helpers.py removidos
+✓ F-08a create_app(overrides, notification_service) com serviços injetados em app.extensions
+✓ F-08b seed.py usa a factory
+✓ F-09 joinedload em GET /tasks; GROUP BY para contagens por status, prioridade, categoria e usuário
+✓ F-10 controllers/validators.py compartilhado; tipos inválidos → 400
+✓ F-11 error handler central com {"error": ...} e log das exceções inesperadas; nenhum except nu
+✓ F-12 Task.is_overdue e to_dict como fonte única; regex e listas só em config/constants.py
+✓ F-13 utils/time.utc_now() e db.session.get(); nenhum utcnow ou Query.get
+✓ F-14 EmailMessage + send_message, timeout, STARTTLS verificado, config por ambiente, falha isolada
+✓ F-15 config/constants.py (status, roles, limites, prioridades, cor, regex)
+✓ F-16 logging no lugar de print (print só na saída de CLI do seed)
+✓ F-17 imports e funções mortas removidos; isinstance; retornos booleanos diretos; pyflakes limpo
 
 ## Impact verification (CRITICAL/HIGH)
-✓ F-01 → PUT /users/1 {password} anônimo + login → antes: 200 e login aceito com hack123 → depois: 401, login com hack123 401, 1234 continua 200
-✓ F-01 → POST /users {role:admin} anônimo → antes: 201, role=admin no banco → depois: 401, nada gravado
-✓ F-01 → PUT /users/2 {role:admin} anônimo / pelo dono → antes: 200/200, role=admin → depois: 401/403, role=user
-✓ F-01 → DELETE /users/2 anônimo → antes: 200, usuário e tasks apagados → depois: 401, usuário e 3 tasks intactos
-✓ F-02 → GET /users/1 anônimo, GET como admin e login → antes: hash exposto nos três → depois: 401; admin e login sem "password"
-✓ F-03 → 2 usuários com a mesma senha / formato do hash → antes: hashes iguais, MD5 de 32 caracteres → depois: hashes diferentes, scrypt
-✓ F-04 → POST /tasks {priority:"x"} → antes: 500 com HTML do Werkzeug debugger → depois: 400 JSON; segredos fora do código (grep vazio)
-✓ F-05 → grep "/categories" routes/report_routes.py → antes: 4 → depois: 0
-✓ F-06 → GET /users anônimo → antes: 200 com 3 e-mails → depois: 401
-✓ F-06 → GET /reports/summary e /reports/user/1 anônimos → antes: 200/200 → depois: 401/401
-✓ F-06 → DELETE /tasks/1 e /categories/1 anônimos → antes: 200/200, apagados → depois: 401/401, intactos
-✓ F-06 → token forjado "fake-jwt-token-1" → antes: 200 → depois: 401
-✓ F-06 → maria em GET /users/1, DELETE /tasks/1, POST /categories, GET /reports/summary → antes: 200/200/201/200 → depois: 403 ×4
-✓ F-07 → POST /tasks com user_id dispara notificação → antes: 0 registros no log → depois: notify_task_assigned registrado (criação e reatribuição)
-✓ F-07 → queries/sessão em routes/ → antes: em todos os handlers → depois: nenhuma
-✓ F-08 → DATABASE_URL=:memory: e notifier fake → antes: app global em sqlite:///tasks.db, sem create_app → depois: create_app usa :memory: e o fake recebeu a chamada
+✓ F-01 → anon PUT /users/1 {password} + login → antes: 200 e login aceito → depois: 401 e login recusado
+✓ F-01 → anon POST /users role=admin → antes: 201, admin criado → depois: 403, 0 admins
+✓ F-01 → anon PUT /users/2 role=admin → antes: 200, role=admin → depois: 401, role=user
+✓ F-01 → maria PUT /users/2 role=admin → antes: 200, role=admin → depois: 403, role=user
+✓ F-01 → anon DELETE /users/3 → antes: 200, usuário apagado → depois: 401, usuário existe
+✓ F-01 → anon GET /users/1 → antes: 200 com hash → depois: 401
+✓ F-02 → GET /users/1 (admin) → antes: password no corpo → depois: ausente
+✓ F-02 → POST /login → antes: user.password no corpo → depois: ausente
+✓ F-03 → hash no banco → antes: 81dc9bdb… (MD5) → depois: scrypt:32768:8:1$…
+✓ F-03 → login com hash MD5 legado → depois: 200 e hash regravado em scrypt
+✓ F-04 → seed + login joao/1234 → antes: 200 admin → depois: 401
+✓ F-04 → POST /tasks priority="alta" → antes: 500 com Werkzeug Debugger e traceback → depois: 400 JSON
+✓ F-04 → log de boot → antes: "Debugger is active!" → depois: "Debug mode: off"
+✓ F-04 → grep de segredos literais → antes: 5 ocorrências → depois: nenhuma
+✓ F-05 → /categories em report_routes.py → antes: 4 rotas → depois: 0 (em category_routes.py)
+✓ F-06 → anon GET /tasks → antes: 200 → depois: 401
+✓ F-06 → anon GET /users → antes: 200 → depois: 401
+✓ F-06 → anon PUT /tasks/1 status=done → antes: 200 e gravado → depois: 401, status inalterado
+✓ F-06 → maria PUT /tasks/1 (task do joao) → antes: 200 e gravado → depois: 403, inalterado
+✓ F-06 → anon DELETE /tasks/2 → antes: 200 e apagada → depois: 401, existe
+✓ F-06 → anon DELETE /categories/1 → antes: 200 e apagada → depois: 401, existe
+✓ F-06 → maria DELETE /categories/2 → antes: 200 → depois: 403
+✓ F-06 → anon GET /reports/summary → antes: 200 → depois: 401
+✓ F-06 → token forjado fake-jwt-token-1 → antes: 200 → depois: 401
+✓ F-07 → atribuir task notifica o responsável → antes: service nunca chamado → depois: e-mail entregue ao fake
+✓ F-07/F-08 → estrutura → antes: 76 db/query nas rotas, sem create_app → depois: 0; create_app com banco em memória e notificador fake, tasks.db intocado
+
+## Integration verification
+✓ SMTP (services/notification_service.py) →
+  (a) entrega: POST /tasks 201 e PUT reatribuindo 200; o fake recebeu 2 mensagens.
+      From noreply@localhost; To maria@/joao@email.com.
+      Assunto "Nova task atribuída: Revisão do módulo de relatórios — ação" e corpo "Olá …", acentos intactos, charset utf-8.
+      Com STARTTLS e certificado verificado: 201, 1 mensagem.
+  (b) fake fora do ar: 201, 1 registro gravado, ERROR "Falha ao enviar e-mail" + ConnectionRefusedError no log.
+  (c) não configurada: 201, 1 registro gravado, log "SMTP não configurado; e-mail … não enviado".
 
 ## Contract changes (intentional)
-- "password" removido de GET /users/<id>, POST /users, PUT /users/<id> e do "user" do POST /login
-- Todas as rotas exceto /, /health, POST /login e POST /users exigem Authorization: Bearer <token> (401 sem token, 403 sem permissão)
-- POST /users com role ≠ "user" exige admin
-- POST /login: "token" passou de "fake-jwt-token-<id>" para token assinado com expiração (mesma chave)
-- Não-admin só cria/atribui tasks para si mesmo
-- Erros sempre JSON {"error": ...}; tipos inválidos agora dão 400 (antes 500/debugger); color de categoria validado (#RRGGBB)
-- Servidor padrão em 127.0.0.1 com debug desligado (HOST/FLASK_DEBUG configuráveis)
+- `password` removido das respostas de usuário (GET /users/<id>, POST /users, PUT /users/<id>, POST /login).
+- Credencial exigida conforme a matriz de acesso: sem credencial → 401, sem permissão → 403.
+  Com credencial válida, as respostas batem com a baseline.
+- `token` do login agora é assinado (`Authorization: Bearer <token>`); a chave `token` foi mantida.
+- POST /users com role ≠ user, PUT /users role/active e reatribuição de task: exigem admin (403).
+  POST /tasks de não-admin sem user_id passa a atribuir ao próprio usuário.
+- Corpo de erros padronizado `{"error": ...}`. Entrada inválida que antes derrubava a app com 500 e página de debug
+  (priority não numérico, ?priority=x na busca, título nulo, corpo nulo/não-JSON) → 400. 404/405/415 em JSON.
+- Validações novas: color #RRGGBB, name não vazio, active booleano, tags string ou lista de strings → 400.
+- Operacional: debug desligado e HOST padrão 127.0.0.1.
 
 ## Validation
-  ✓ Application boots without errors (python app.py)
-  ✓ All endpoints respond correctly (43/43 match baseline: status iguais; 39 idênticos em chaves e valores, 4 diferem só pela remoção de "password")
-  ✓ Impact of every CRITICAL/HIGH no longer reproduces (16/16 scenarios)
+  ✓ Application boots without errors (python app.py, sem variáveis de ambiente; Debug mode: off, nenhum traceback)
+  ✓ All endpoints respond correctly (22/22 rotas; 42/44 requests idênticos à baseline, 2 diferenças intencionais; 18/18 rotas protegidas → 401 sem credencial)
+  ✓ Impact of every CRITICAL/HIGH no longer reproduces (26/26 scenarios)
+  ✓ External integrations exercised against a local fake (1/1)
   ✓ No CRITICAL/HIGH anti-patterns remaining
+  ✓ All MEDIUM/LOW findings addressed (9/9)
 ================================

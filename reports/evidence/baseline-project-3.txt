@@ -1,66 +1,106 @@
-# Projeto 3 — baseline (código legado, commit 6d1ce62), gerado na Fase 3 da skill
+# Projeto 3 — baseline (código legado, commit 6d1ce62), gerado na Fase 3 da skill (execução de 2026-12-19)
 
 ==================== Requests do inventário (JSON) ====================
 [
  {
-  "req": "GET /",
-  "body": null,
+  "name": "index",
+  "method": "GET",
+  "path": "/",
   "status": 200,
-  "json": {
+  "body": {
    "message": "Task Manager API",
    "version": "1.0"
   }
  },
  {
-  "req": "GET /health",
-  "body": null,
+  "name": "health",
+  "method": "GET",
+  "path": "/health",
   "status": 200,
-  "json": {
+  "body": {
    "status": "ok",
-   "timestamp": "2026-12-16 14:17:24.432139"
+   "timestamp": "2026-12-19 11:31:49.333674"
   }
  },
  {
-  "req": "GET /tasks",
-  "body": null,
+  "name": "login ok",
+  "method": "POST",
+  "path": "/login",
   "status": 200,
-  "json": [
+  "body": {
+   "message": "Login realizado com sucesso",
+   "token": "fake-jwt-token-1",
+   "user": {
+    "active": true,
+    "created_at": "2026-12-19 14:31:48.731661",
+    "email": "joao@email.com",
+    "id": 1,
+    "name": "João Silva",
+    "password": "81dc9bdb52d04dc20036dbd8313ed055",
+    "role": "admin"
+   }
+  }
+ },
+ {
+  "name": "login wrong pw",
+  "method": "POST",
+  "path": "/login",
+  "status": 401,
+  "body": {
+   "error": "Credenciais inválidas"
+  }
+ },
+ {
+  "name": "login missing",
+  "method": "POST",
+  "path": "/login",
+  "status": 400,
+  "body": {
+   "error": "Email e senha são obrigatórios"
+  }
+ },
+ {
+  "name": "tasks list",
+  "method": "GET",
+  "path": "/tasks",
+  "status": 200,
+  "body": [
    {
     "category_id": 1,
     "category_name": "Backend",
-    "created_at": "2026-12-16 17:17:24.334086",
+    "created_at": "2026-12-19 14:31:48.742741",
     "description": "Adicionar autenticação real com JWT",
-    "due_date": "2026-12-13 17:17:24.332382",
+    "due_date": "2026-12-16 14:31:48.741206",
     "id": 1,
     "overdue": true,
     "priority": 1,
     "status": "pending",
     "tags": [],
     "title": "Implementar autenticação JWT",
-    "updated_at": "2026-12-16 17:17:24.334088",
+    "updated_at": "2026-12-19 14:31:48.742743",
     "user_id": 1,
     "user_name": "João Silva"
    },
    {
     "category_id": 2,
     "category_name": "Frontend",
-    "created_at": "2026-12-16 17:17:24.334089",
+    "created_at": "2026-12-19 14:31:48.742744",
     "description": "Tela de login responsiva",
-    "due_date": "2026-12-21 17:17:24.332667",
+    "due_date": "2026-12-24 14:31:48.741481",
     "id": 2,
     "overdue": false,
     "priority": 2,
     "status": "in_progress",
     "tags": [],
     "title": "Criar tela de login",
-    "updated_at": "2026-12-16 17:17:24.334089",
+    "updated_at": "2026-12-19 14:31:48.742744",
     "user_id": 2,
     "user_name": "Maria Santos"
    },
    {
     "category_id": 3,
     "category_name": "DevOps",
-    "created_at": "2026-12-16 17:17:24.334090",
+    "created_at": "2026-12-19 14:31:48.742745",
     "description": "Pipeline com GitHub Actions",
     "due_date": null,
     "id": 3,
@@ -73,46 +113,46 @@
      "github"
     ],
     "title": "Configurar CI/CD",
-    "updated_at": "2026-12-16 17:17:24.334090",
+    "updated_at": "2026-12-19 14:31:48.742746",
     "user_id": 3,
     "user_name": "Pedro Oliveira"
    },
    {
     "category_id": 4,
     "category_name": "Bug",
-    "created_at": "2026-12-16 17:17:24.334091",
+    "created_at": "2026-12-19 14:31:48.742746",
     "description": "Filtro não funciona com caracteres especiais",
-    "due_date": "2026-12-15 17:17:24.333117",
+    "due_date": "2026-12-18 14:31:48.741941",
     "id": 4,
     "overdue": true,
     "priority": 1,
     "status": "pending",
     "tags": [],
     "title": "Corrigir bug no filtro de busca",
-    "updated_at": "2026-12-16 17:17:24.334091",
+    "updated_at": "2026-12-19 14:31:48.742747",
     "user_id": 1,
     "user_name": "João Silva"
    },
    {
     "category_id": 1,
     "category_name": "Backend",
-    "created_at": "2026-12-16 17:17:24.334092",
+    "created_at": "2026-12-19 14:31:48.742747",
     "description": "Endpoints retornam todos os registros",
-    "due_date": "2026-12-26 17:17:24.333128",
+    "due_date": "2026-12-29 14:31:48.741952",
     "id": 5,
     "overdue": false,
     "priority": 3,
     "status": "pending",
     "tags": [],
     "title": "Adicionar paginação na API",
-    "updated_at": "2026-12-16 17:17:24.334092",
+    "updated_at": "2026-12-19 14:31:48.742748",
     "user_id": 1,
     "user_name": "João Silva"
    },
    {
     "category_id": 1,
     "category_name": "Backend",
-    "created_at": "2026-12-16 17:17:24.334093",
+    "created_at": "2026-12-19 14:31:48.742748",
     "description": "Cobertura mínima de 80%",
     "due_date": null,
     "id": 6,
@@ -121,14 +161,14 @@
     "status": "pending",
     "tags": [],
     "title": "Escrever testes unitários",
-    "updated_at": "2026-12-16 17:17:24.334093",
+    "updated_at": "2026-12-19 14:31:48.742749",
     "user_id": 2,
     "user_name": "Maria Santos"
    },
    {
     "category_id": 1,
     "category_name": "Backend",
-    "created_at": "2026-12-16 17:17:24.334094",
+    "created_at": "2026-12-19 14:31:48.742749",
     "description": "Gerar documentação automática",
     "due_date": null,
     "id": 7,
@@ -137,14 +177,14 @@
     "status": "cancelled",
     "tags": [],
     "title": "Documentar API com Swagger",
-    "updated_at": "2026-12-16 17:17:24.334094",
+    "updated_at": "2026-12-19 14:31:48.742750",
     "user_id": 3,
     "user_name": "Pedro Oliveira"
    },
    {
     "category_id": 1,
     "category_name": "Backend",
-    "created_at": "2026-12-16 17:17:24.334095",
+    "created_at": "2026-12-19 14:31:48.742750",
     "description": "Melhorar organização dos models",
     "due_date": null,
     "id": 8,
@@ -156,30 +196,30 @@
      "tech-debt"
     ],
     "title": "Refatorar models",
-    "updated_at": "2026-12-16 17:17:24.334095",
+    "updated_at": "2026-12-19 14:31:48.742751",
     "user_id": 2,
     "user_name": "Maria Santos"
    },
    {
     "category_id": 3,
     "category_name": "DevOps",
-    "created_at": "2026-12-16 17:17:24.334096",
+    "created_at": "2026-12-19 14:31:48.742751",
     "description": "Prometheus + Grafana",
-    "due_date": "2027-01-05 17:17:24.333136",
+    "due_date": "2027-01-08 14:31:48.741960",
     "id": 9,
     "overdue": false,
     "priority": 4,
     "status": "pending",
     "tags": [],
     "title": "Configurar monitoramento",
-    "updated_at": "2026-12-16 17:17:24.334096",
+    "updated_at": "2026-12-19 14:31:48.742752",
     "user_id": 3,
     "user_name": "Pedro Oliveira"
    },
    {
     "category_id": 1,
     "category_name": "Backend",
-    "created_at": "2026-12-16 17:17:24.334097",
+    "created_at": "2026-12-19 14:31:48.742752",
     "description": "Usar marshmallow ou pydantic",
     "due_date": null,
     "id": 10,
@@ -191,60 +231,63 @@
      "validation"
     ],
     "title": "Melhorar validações de input",
-    "updated_at": "2026-12-16 17:17:24.334097",
+    "updated_at": "2026-12-19 14:31:48.742753",
     "user_id": 1,
     "user_name": "João Silva"
    }
   ]
  },
  {
-  "req": "GET /tasks/1",
-  "body": null,
+  "name": "task get",
+  "method": "GET",
+  "path": "/tasks/1",
   "status": 200,
-  "json": {
+  "body": {
    "category_id": 1,
-   "created_at": "2026-12-16 17:17:24.334086",
+   "created_at": "2026-12-19 14:31:48.742741",
    "description": "Adicionar autenticação real com JWT",
-   "due_date": "2026-12-13 17:17:24.332382",
+   "due_date": "2026-12-16 14:31:48.741206",
    "id": 1,
    "overdue": true,
    "priority": 1,
    "status": "pending",
    "tags": [],
    "title": "Implementar autenticação JWT",
-   "updated_at": "2026-12-16 17:17:24.334088",
+   "updated_at": "2026-12-19 14:31:48.742743",
    "user_id": 1
   }
  },
  {
-  "req": "GET /tasks/999",
-  "body": null,
+  "name": "task get 404",
+  "method": "GET",
+  "path": "/tasks/999",
   "status": 404,
-  "json": {
+  "body": {
    "error": "Task não encontrada"
   }
  },
  {
-  "req": "GET /tasks/search?q=API",
-  "body": null,
+  "name": "search q",
+  "method": "GET",
+  "path": "/tasks/search?q=API",
   "status": 200,
-  "json": [
+  "body": [
    {
     "category_id": 1,
-    "created_at": "2026-12-16 17:17:24.334092",
+    "created_at": "2026-12-19 14:31:48.742747",
     "description": "Endpoints retornam todos os registros",
-    "due_date": "2026-12-26 17:17:24.333128",
+    "due_date": "2026-12-29 14:31:48.741952",
     "id": 5,
     "priority": 3,
     "status": "pending",
     "tags": [],
     "title": "Adicionar paginação na API",
-    "updated_at": "2026-12-16 17:17:24.334092",
+    "updated_at": "2026-12-19 14:31:48.742748",
     "user_id": 1
    },
    {
     "category_id": 1,
-    "created_at": "2026-12-16 17:17:24.334094",
+    "created_at": "2026-12-19 14:31:48.742749",
     "description": "Gerar documentação automática",
     "due_date": null,
     "id": 7,
@@ -252,49 +295,89 @@
     "status": "cancelled",
     "tags": [],
     "title": "Documentar API com Swagger",
-    "updated_at": "2026-12-16 17:17:24.334094",
+    "updated_at": "2026-12-19 14:31:48.742750",
     "user_id": 3
    }
   ]
  },
  {
-  "req": "GET /tasks/search?status=pending&priority=1",
-  "body": null,
+  "name": "search status",
+  "method": "GET",
+  "path": "/tasks/search?status=pending&user_id=1",
   "status": 200,
-  "json": [
+  "body": [
    {
     "category_id": 1,
-    "created_at": "2026-12-16 17:17:24.334086",
+    "created_at": "2026-12-19 14:31:48.742741",
     "description": "Adicionar autenticação real com JWT",
-    "due_date": "2026-12-13 17:17:24.332382",
+    "due_date": "2026-12-16 14:31:48.741206",
     "id": 1,
     "priority": 1,
     "status": "pending",
     "tags": [],
     "title": "Implementar autenticação JWT",
-    "updated_at": "2026-12-16 17:17:24.334088",
+    "updated_at": "2026-12-19 14:31:48.742743",
     "user_id": 1
    },
    {
     "category_id": 4,
-    "created_at": "2026-12-16 17:17:24.334091",
+    "created_at": "2026-12-19 14:31:48.742746",
     "description": "Filtro não funciona com caracteres especiais",
-    "due_date": "2026-12-15 17:17:24.333117",
+    "due_date": "2026-12-18 14:31:48.741941",
     "id": 4,
     "priority": 1,
     "status": "pending",
     "tags": [],
     "title": "Corrigir bug no filtro de busca",
-    "updated_at": "2026-12-16 17:17:24.334091",
+    "updated_at": "2026-12-19 14:31:48.742747",
+    "user_id": 1
+   },
+   {
+    "category_id": 1,
+    "created_at": "2026-12-19 14:31:48.742747",
+    "description": "Endpoints retornam todos os registros",
+    "due_date": "2026-12-29 14:31:48.741952",
+    "id": 5,
+    "priority": 3,
+    "status": "pending",
+    "tags": [],
+    "title": "Adicionar paginação na API",
+    "updated_at": "2026-12-19 14:31:48.742748",
+    "user_id": 1
+   },
+   {
+    "category_id": 1,
+    "created_at": "2026-12-19 14:31:48.742752",
+    "description": "Usar marshmallow ou pydantic",
+    "due_date": null,
+    "id": 10,
+    "priority": 3,
+    "status": "pending",
+    "tags": [
+     "improvement",
+     "validation"
+    ],
+    "title": "Melhorar validações de input",
+    "updated_at": "2026-12-19 14:31:48.742753",
     "user_id": 1
    }
   ]
  },
  {
-  "req": "GET /tasks/stats",
-  "body": null,
+  "name": "search bad priority",
+  "method": "GET",
+  "path": "/tasks/search?priority=x",
+  "status": 500,
+  "body": {
+   "__non_json__": "<!doctype html>\n<html lang=en>\n  <head>\n    <title>ValueError: invalid literal for int() with base 10: &#39;x&#39;\n // Werkzeug Debugger</title>\n    <link rel=\"stylesheet\" href=\"?__debugger__=yes&amp;"
+  }
+ },
+ {
+  "name": "stats",
+  "method": "GET",
+  "path": "/tasks/stats",
   "status": 200,
-  "json": {
+  "body": {
    "cancelled": 1,
    "completion_rate": 10.0,
    "done": 1,
@@ -305,24 +388,15 @@
   }
  },
  {
-  "req": "POST /tasks",
-  "body": {
-   "title": "Nova task",
-   "priority": 2,
-   "user_id": 2,
-   "category_id": 1,
-   "due_date": "2026-01-10",
-   "tags": [
-    "a",
-    "b"
-   ]
-  },
+  "name": "task create",
+  "method": "POST",
+  "path": "/tasks",
   "status": 201,
-  "json": {
+  "body": {
    "category_id": 1,
-   "created_at": "2026-12-16 17:17:24.457118",
-   "description": "",
-   "due_date": "2026-01-10 00:00:00",
+   "created_at": "2026-12-19 14:31:49.357579",
+   "description": "d",
+   "due_date": "2027-01-10 00:00:00",
    "id": 11,
    "priority": 2,
    "status": "pending",
@@ -331,116 +405,95 @@
     "b"
    ],
    "title": "Nova task",
-   "updated_at": "2026-12-16 17:17:24.457120",
-   "user_id": 2
+   "updated_at": "2026-12-19 14:31:49.357581",
+   "user_id": 1
   }
  },
  {
-  "req": "POST /tasks",
-  "body": {
-   "title": "ab"
-  },
+  "name": "task create short title",
+  "method": "POST",
+  "path": "/tasks",
   "status": 400,
-  "json": {
+  "body": {
    "error": "Título muito curto"
   }
  },
  {
-  "req": "POST /tasks",
-  "body": {},
-  "status": 400,
-  "json": {
-   "error": "Dados inválidos"
+  "name": "task create bad priority",
+  "method": "POST",
+  "path": "/tasks",
+  "status": 500,
+  "body": {
+   "__non_json__": "<!doctype html>\n<html lang=en>\n  <head>\n    <title>TypeError: &#39;&lt;&#39; not supported between instances of &#39;str&#39; and &#39;int&#39;\n // Werkzeug Debugger</title>\n    <link rel=\"stylesheet\""
   }
  },
  {
-  "req": "POST /tasks",
-  "body": {
-   "title": "Task x",
-   "user_id": 999
-  },
+  "name": "task create bad user",
+  "method": "POST",
+  "path": "/tasks",
   "status": 404,
-  "json": {
+  "body": {
    "error": "Usuário não encontrado"
   }
  },
  {
-  "req": "PUT /tasks/11",
-  "body": {
-   "status": "done",
-   "title": "Nova task editada"
-  },
+  "name": "task update",
+  "method": "PUT",
+  "path": "/tasks/1",
   "status": 200,
-  "json": {
+  "body": {
    "category_id": 1,
-   "created_at": "2026-12-16 17:17:24.457118",
-   "description": "",
-   "due_date": "2026-01-10 00:00:00",
-   "id": 11,
-   "priority": 2,
-   "status": "done",
+   "created_at": "2026-12-19 14:31:48.742741",
+   "description": "Adicionar autenticação real com JWT",
+   "due_date": "2026-12-16 14:31:48.741206",
+   "id": 1,
+   "priority": 1,
+   "status": "in_progress",
    "tags": [
-    "a",
-    "b"
+    "x",
+    "y"
    ],
-   "title": "Nova task editada",
-   "updated_at": "2026-12-16 17:17:24.467389",
-   "user_id": 2
+   "title": "Implementar autenticação JWT",
+   "updated_at": "2026-12-19 14:31:49.367728",
+   "user_id": 1
   }
  },
  {
-  "req": "PUT /tasks/11",
-  "body": {
-   "status": "xx"
-  },
+  "name": "task update bad status",
+  "method": "PUT",
+  "path": "/tasks/1",
   "status": 400,
-  "json": {
+  "body": {
    "error": "Status inválido"
   }
  },
  {
-  "req": "PUT /tasks/999",
+  "name": "task update 404",
+  "method": "PUT",
+  "path": "/tasks/999",
+  "status": 404,
   "body": {
-   "status": "done"
-  },
-  "status": 404,
-  "json": {
    "error": "Task não encontrada"
   }
  },
  {
-  "req": "DELETE /tasks/11",
-  "body": null,
+  "name": "users list",
+  "method": "GET",
+  "path": "/users",
   "status": 200,
-  "json": {
-   "message": "Task deletada com sucesso"
-  }
- },
- {
-  "req": "DELETE /tasks/999",
-  "body": null,
-  "status": 404,
-  "json": {
-   "error": "Task não encontrada"
-  }
- },
- {
-  "req": "GET /users",
-  "body": null,
-  "status": 200,
-  "json": [
+  "body": [
    {
     "active": true,
-    "created_at": "2026-12-16 17:17:24.322465",
+    "created_at": "2026-12-19 14:31:48.731661",
     "email": "joao@email.com",
     "id": 1,
     "name": "João Silva",
     "role": "admin",
-    "task_count": 4
+    "task_count": 5
    },
    {
     "active": true,
-    "created_at": "2026-12-16 17:17:24.322467",
+    "created_at": "2026-12-19 14:31:48.731663",
     "email": "maria@email.com",
     "id": 2,
     "name": "Maria Santos",
@@ -449,7 +502,7 @@
    },
    {
     "active": true,
-    "created_at": "2026-12-16 17:17:24.322468",
+    "created_at": "2026-12-19 14:31:48.731664",
     "email": "pedro@email.com",
     "id": 3,
     "name": "Pedro Oliveira",
@@ -459,12 +512,13 @@
   ]
  },
  {
-  "req": "GET /users/2",
-  "body": null,
+  "name": "user get",
+  "method": "GET",
+  "path": "/users/2",
   "status": 200,
-  "json": {
+  "body": {
    "active": true,
-   "created_at": "2026-12-16 17:17:24.322467",
+   "created_at": "2026-12-19 14:31:48.731663",
    "email": "maria@email.com",
    "id": 2,
    "name": "Maria Santos",
@@ -473,20 +527,20 @@
    "tasks": [
     {
      "category_id": 2,
-     "created_at": "2026-12-16 17:17:24.334089",
+     "created_at": "2026-12-19 14:31:48.742744",
      "description": "Tela de login responsiva",
-     "due_date": "2026-12-21 17:17:24.332667",
+     "due_date": "2026-12-24 14:31:48.741481",
      "id": 2,
      "priority": 2,
      "status": "in_progress",
      "tags": [],
      "title": "Criar tela de login",
-     "updated_at": "2026-12-16 17:17:24.334089",
+     "updated_at": "2026-12-19 14:31:48.742744",
      "user_id": 2
     },
     {
      "category_id": 1,
-     "created_at": "2026-12-16 17:17:24.334093",
+     "created_at": "2026-12-19 14:31:48.742748",
      "description": "Cobertura mínima de 80%",
      "due_date": null,
      "id": 6,
@@ -494,12 +548,12 @@
      "status": "pending",
      "tags": [],
      "title": "Escrever testes unitários",
-     "updated_at": "2026-12-16 17:17:24.334093",
+     "updated_at": "2026-12-19 14:31:48.742749",
      "user_id": 2
     },
     {
      "category_id": 1,
-     "created_at": "2026-12-16 17:17:24.334095",
+     "created_at": "2026-12-19 14:31:48.742750",
      "description": "Melhorar organização dos models",
      "due_date": null,
      "id": 8,
@@ -510,205 +564,173 @@
       "tech-debt"
      ],
      "title": "Refatorar models",
-     "updated_at": "2026-12-16 17:17:24.334095",
+     "updated_at": "2026-12-19 14:31:48.742751",
      "user_id": 2
     }
    ]
   }
  },
  {
-  "req": "GET /users/999",
-  "body": null,
+  "name": "user get 404",
+  "method": "GET",
+  "path": "/users/999",
   "status": 404,
-  "json": {
+  "body": {
    "error": "Usuário não encontrado"
   }
  },
  {
-  "req": "POST /users",
-  "body": {
-   "name": "Ana",
-   "email": "ana@email.com",
-   "password": "senha123"
-  },
+  "name": "user create",
+  "method": "POST",
+  "path": "/users",
   "status": 201,
-  "json": {
+  "body": {
    "active": true,
-   "created_at": "2026-12-16 17:17:24.489258",
+   "created_at": "2026-12-19 14:31:49.380497",
    "email": "ana@email.com",
    "id": 4,
    "name": "Ana",
-   "password": "e7d80ffeefa212b7c5c55700e4f7193e",
+   "password": "f594aaa3d8adce1a113d83c20a69de4a",
    "role": "user"
   }
  },
  {
-  "req": "POST /users",
-  "body": {
-   "name": "Ana",
-   "email": "ana@email.com",
-   "password": "senha123"
-  },
+  "name": "user create dup",
+  "method": "POST",
+  "path": "/users",
   "status": 409,
-  "json": {
+  "body": {
    "error": "Email já cadastrado"
   }
  },
  {
-  "req": "POST /users",
-  "body": {
-   "name": "Bia",
-   "email": "bad-email",
-   "password": "senha123"
-  },
+  "name": "user create bad email",
+  "method": "POST",
+  "path": "/users",
   "status": 400,
-  "json": {
+  "body": {
    "error": "Email inválido"
   }
  },
  {
-  "req": "POST /users",
-  "body": {
-   "name": "Bia",
-   "email": "bia@email.com",
-   "password": "12"
-  },
+  "name": "user create short pw",
+  "method": "POST",
+  "path": "/users",
   "status": 400,
-  "json": {
+  "body": {
    "error": "Senha deve ter no mínimo 4 caracteres"
   }
  },
  {
-  "req": "PUT /users/4",
-  "body": {
-   "name": "Ana Maria"
-  },
+  "name": "user update",
+  "method": "PUT",
+  "path": "/users/4",
   "status": 200,
-  "json": {
+  "body": {
    "active": true,
-   "created_at": "2026-12-16 17:17:24.489258",
+   "created_at": "2026-12-19 14:31:49.380497",
    "email": "ana@email.com",
    "id": 4,
-   "name": "Ana Maria",
-   "password": "e7d80ffeefa212b7c5c55700e4f7193e",
+   "name": "Ana Paula",
+   "password": "f594aaa3d8adce1a113d83c20a69de4a",
    "role": "user"
   }
  },
  {
-  "req": "PUT /users/4",
-  "body": {
-   "email": "bad"
-  },
+  "name": "user update bad email",
+  "method": "PUT",
+  "path": "/users/4",
   "status": 400,
-  "json": {
+  "body": {
    "error": "Email inválido"
   }
  },
  {
-  "req": "GET /users/2/tasks",
-  "body": null,
+  "name": "user tasks",
+  "method": "GET",
+  "path": "/users/1/tasks",
   "status": 200,
-  "json": [
+  "body": [
    {
-    "created_at": "2026-12-16 17:17:24.334089",
-    "description": "Tela de login responsiva",
-    "due_date": "2026-12-21 17:17:24.332667",
-    "id": 2,
-    "overdue": false,
-    "priority": 2,
+    "created_at": "2026-12-19 14:31:48.742741",
+    "description": "Adicionar autenticação real com JWT",
+    "due_date": "2026-12-16 14:31:48.741206",
+    "id": 1,
+    "overdue": true,
+    "priority": 1,
     "status": "in_progress",
-    "title": "Criar tela de login"
+    "title": "Implementar autenticação JWT"
    },
    {
-    "created_at": "2026-12-16 17:17:24.334093",
-    "description": "Cobertura mínima de 80%",
+    "created_at": "2026-12-19 14:31:48.742746",
+    "description": "Filtro não funciona com caracteres especiais",
+    "due_date": "2026-12-18 14:31:48.741941",
+    "id": 4,
+    "overdue": true,
+    "priority": 1,
+    "status": "pending",
+    "title": "Corrigir bug no filtro de busca"
+   },
+   {
+    "created_at": "2026-12-19 14:31:48.742747",
+    "description": "Endpoints retornam todos os registros",
+    "due_date": "2026-12-29 14:31:48.741952",
+    "id": 5,
+    "overdue": false,
+    "priority": 3,
+    "status": "pending",
+    "title": "Adicionar paginação na API"
+   },
+   {
+    "created_at": "2026-12-19 14:31:48.742752",
+    "description": "Usar marshmallow ou pydantic",
     "due_date": null,
-    "id": 6,
+    "id": 10,
+    "overdue": false,
+    "priority": 3,
+    "status": "pending",
+    "title": "Melhorar validações de input"
+   },
+   {
+    "created_at": "2026-12-19 14:31:49.357579",
+    "description": "d",
+    "due_date": "2027-01-10 00:00:00",
+    "id": 11,
     "overdue": false,
     "priority": 2,
     "status": "pending",
-    "title": "Escrever testes unitários"
-   },
-   {
-    "created_at": "2026-12-16 17:17:24.334095",
-    "description": "Melhorar organização dos models",
-    "due_date": null,
-    "id": 8,
-    "overdue": false,
-    "priority": 3,
-    "status": "in_progress",
-    "title": "Refatorar models"
+    "title": "Nova task"
    }
   ]
  },
  {
-  "req": "GET /users/999/tasks",
-  "body": null,
+  "name": "user tasks 404",
+  "method": "GET",
+  "path": "/users/999/tasks",
   "status": 404,
-  "json": {
+  "body": {
    "error": "Usuário não encontrado"
   }
  },
  {
-  "req": "POST /login",
-  "body": {
-   "email": "maria@email.com",
-   "password": "abcd"
-  },
+  "name": "report summary",
+  "method": "GET",
+  "path": "/reports/summary",
   "status": 200,
-  "json": {
-   "message": "Login realizado com sucesso",
-   "token": "fake-jwt-token-2",
-   "user": {
-    "active": true,
-    "created_at": "2026-12-16 17:17:24.322467",
-    "email": "maria@email.com",
-    "id": 2,
-    "name": "Maria Santos",
-    "password": "e2fc714c4727ee9395f324cd2e7f331f",
-    "role": "user"
-   }
-  }
- },
- {
-  "req": "POST /login",
   "body": {
-   "email": "maria@email.com",
-   "password": "errada"
-  },
-  "status": 401,
-  "json": {
-   "error": "Credenciais inválidas"
-  }
- },
- {
-  "req": "POST /login",
-  "body": {
-   "email": "maria@email.com"
-  },
-  "status": 400,
-  "json": {
-   "error": "Email e senha são obrigatórios"
-  }
- },
- {
-  "req": "GET /reports/summary",
-  "body": null,
-  "status": 200,
-  "json": {
-   "generated_at": "2026-12-16 17:17:24.522828",
+   "generated_at": "2026-12-19 14:31:49.405608",
    "overdue": {
     "count": 2,
     "tasks": [
      {
       "days_overdue": 3,
-      "due_date": "2026-12-13 17:17:24.332382",
+      "due_date": "2026-12-16 14:31:48.741206",
       "id": 1,
       "title": "Implementar autenticação JWT"
      },
      {
       "days_overdue": 1,
-      "due_date": "2026-12-15 17:17:24.333117",
+      "due_date": "2026-12-18 14:31:48.741941",
       "id": 4,
       "title": "Corrigir bug no filtro de busca"
      }
@@ -716,16 +738,16 @@
    },
    "overview": {
     "total_categories": 4,
-    "total_tasks": 10,
+    "total_tasks": 11,
     "total_users": 4
    },
    "recent_activity": {
     "tasks_completed_last_7_days": 1,
-    "tasks_created_last_7_days": 10
+    "tasks_created_last_7_days": 11
    },
    "tasks_by_priority": {
     "critical": 2,
-    "high": 3,
+    "high": 4,
     "low": 2,
     "medium": 3,
     "minimal": 0
@@ -733,14 +755,14 @@
    "tasks_by_status": {
     "cancelled": 1,
     "done": 1,
-    "in_progress": 2,
+    "in_progress": 3,
     "pending": 6
    },
    "user_productivity": [
     {
      "completed_tasks": 0,
      "completion_rate": 0.0,
-     "total_tasks": 4,
+     "total_tasks": 5,
      "user_id": 1,
      "user_name": "João Silva"
     },
@@ -763,25 +785,26 @@
      "completion_rate": 0,
      "total_tasks": 0,
      "user_id": 4,
-     "user_name": "Ana Maria"
+     "user_name": "Ana Paula"
     }
    ]
   }
  },
  {
-  "req": "GET /reports/user/1",
-  "body": null,
+  "name": "report user",
+  "method": "GET",
+  "path": "/reports/user/1",
   "status": 200,
-  "json": {
+  "body": {
    "statistics": {
     "cancelled": 0,
     "completion_rate": 0.0,
     "done": 0,
-    "high_priority": 2,
-    "in_progress": 0,
+    "high_priority": 3,
+    "in_progress": 1,
     "overdue": 2,
     "pending": 4,
-    "total_tasks": 4
+    "total_tasks": 5
    },
    "user": {
     "email": "joao@email.com",
@@ -791,29 +814,31 @@
   }
  },
  {
-  "req": "GET /reports/user/999",
-  "body": null,
+  "name": "report user 404",
+  "method": "GET",
+  "path": "/reports/user/999",
   "status": 404,
-  "json": {
+  "body": {
    "error": "Usuário não encontrado"
   }
  },
  {
-  "req": "GET /categories",
-  "body": null,
+  "name": "categories list",
+  "method": "GET",
+  "path": "/categories",
   "status": 200,
-  "json": [
+  "body": [
    {
     "color": "#3498db",
-    "created_at": "2026-12-16 17:17:24.327080",
+    "created_at": "2026-12-19 14:31:48.736067",
     "description": "Tarefas de backend",
     "id": 1,
     "name": "Backend",
-    "task_count": 6
+    "task_count": 7
    },
    {
     "color": "#2ecc71",
-    "created_at": "2026-12-16 17:17:24.327082",
+    "created_at": "2026-12-19 14:31:48.736069",
     "description": "Tarefas de frontend",
     "id": 2,
     "name": "Frontend",
@@ -821,7 +846,7 @@
    },
    {
     "color": "#e74c3c",
-    "created_at": "2026-12-16 17:17:24.327083",
+    "created_at": "2026-12-19 14:31:48.736069",
     "description": "Tarefas de infraestrutura",
     "id": 3,
     "name": "DevOps",
@@ -829,7 +854,7 @@
    },
    {
     "color": "#e67e22",
-    "created_at": "2026-12-16 17:17:24.327083",
+    "created_at": "2026-12-19 14:31:48.736070",
     "description": "Correção de bugs",
     "id": 4,
     "name": "Bug",
@@ -838,150 +863,1100 @@
   ]
  },
  {
-  "req": "POST /categories",
-  "body": {
-   "name": "QA",
-   "description": "Testes",
-   "color": "#123456"
-  },
+  "name": "category create",
+  "method": "POST",
+  "path": "/categories",
   "status": 201,
-  "json": {
+  "body": {
    "color": "#123456",
-   "created_at": "2026-12-16 17:17:24.531876",
-   "description": "Testes",
+   "created_at": "2026-12-19 14:31:49.412536",
+   "description": "Qualidade",
    "id": 5,
    "name": "QA"
   }
  },
  {
-  "req": "POST /categories",
-  "body": {
-   "description": "sem nome"
-  },
+  "name": "category create missing name",
+  "method": "POST",
+  "path": "/categories",
   "status": 400,
-  "json": {
+  "body": {
    "error": "Nome é obrigatório"
   }
  },
  {
-  "req": "PUT /categories/5",
-  "body": {
-   "name": "QA2"
-  },
+  "name": "category update",
+  "method": "PUT",
+  "path": "/categories/5",
   "status": 200,
-  "json": {
+  "body": {
    "color": "#123456",
-   "created_at": "2026-12-16 17:17:24.531876",
-   "description": "Testes",
+   "created_at": "2026-12-19 14:31:49.412536",
+   "description": "Qualidade",
    "id": 5,
    "name": "QA2"
   }
  },
  {
-  "req": "PUT /categories/999",
-  "body": {
-   "name": "x"
-  },
+  "name": "category update 404",
+  "method": "PUT",
+  "path": "/categories/999",
   "status": 404,
-  "json": {
+  "body": {
    "error": "Categoria não encontrada"
   }
  },
  {
-  "req": "DELETE /categories/5",
-  "body": null,
+  "name": "category delete",
+  "method": "DELETE",
+  "path": "/categories/5",
   "status": 200,
-  "json": {
+  "body": {
    "message": "Categoria deletada"
   }
  },
  {
-  "req": "DELETE /categories/999",
-  "body": null,
+  "name": "category delete 404",
+  "method": "DELETE",
+  "path": "/categories/999",
   "status": 404,
-  "json": {
+  "body": {
    "error": "Categoria não encontrada"
   }
  },
  {
-  "req": "DELETE /users/4",
-  "body": null,
+  "name": "task delete",
+  "method": "DELETE",
+  "path": "/tasks/11",
   "status": 200,
-  "json": {
+  "body": {
+   "message": "Task deletada com sucesso"
+  }
+ },
+ {
+  "name": "task delete 404",
+  "method": "DELETE",
+  "path": "/tasks/999",
+  "status": 404,
+  "body": {
+   "error": "Task não encontrada"
+  }
+ },
+ {
+  "name": "user delete",
+  "method": "DELETE",
+  "path": "/users/4",
+  "status": 200,
+  "body": {
    "message": "Usuário deletado com sucesso"
   }
  },
  {
-  "req": "DELETE /users/999",
-  "body": null,
+  "name": "user delete 404",
+  "method": "DELETE",
+  "path": "/users/999",
   "status": 404,
-  "json": {
+  "body": {
    "error": "Usuário não encontrado"
+  }
+ },
+ {
+  "name": "noauth",
+  "method": "GET",
+  "path": "/tasks",
+  "status": 200,
+  "body": [
+   {
+    "category_id": 1,
+    "category_name": "Backend",
+    "created_at": "2026-12-19 14:31:48.742741",
+    "description": "Adicionar autenticação real com JWT",
+    "due_date": "2026-12-16 14:31:48.741206",
+    "id": 1,
+    "overdue": true,
+    "priority": 1,
+    "status": "in_progress",
+    "tags": [
+     "x",
+     "y"
+    ],
+    "title": "Implementar autenticação JWT",
+    "updated_at": "2026-12-19 14:31:49.367728",
+    "user_id": 1,
+    "user_name": "João Silva"
+   },
+   {
+    "category_id": 2,
+    "category_name": "Frontend",
+    "created_at": "2026-12-19 14:31:48.742744",
+    "description": "Tela de login responsiva",
+    "due_date": "2026-12-24 14:31:48.741481",
+    "id": 2,
+    "overdue": false,
+    "priority": 2,
+    "status": "in_progress",
+    "tags": [],
+    "title": "Criar tela de login",
+    "updated_at": "2026-12-19 14:31:48.742744",
+    "user_id": 2,
+    "user_name": "Maria Santos"
+   },
+   {
+    "category_id": 3,
+    "category_name": "DevOps",
+    "created_at": "2026-12-19 14:31:48.742745",
+    "description": "Pipeline com GitHub Actions",
+    "due_date": null,
+    "id": 3,
+    "overdue": false,
+    "priority": 2,
+    "status": "done",
+    "tags": [
+     "devops",
+     "ci",
+     "github"
+    ],
+    "title": "Configurar CI/CD",
+    "updated_at": "2026-12-19 14:31:48.742746",
+    "user_id": 3,
+    "user_name": "Pedro Oliveira"
+   },
+   {
+    "category_id": 4,
+    "category_name": "Bug",
+    "created_at": "2026-12-19 14:31:48.742746",
+    "description": "Filtro não funciona com caracteres especiais",
+    "due_date": "2026-12-18 14:31:48.741941",
+    "id": 4,
+    "overdue": true,
+    "priority": 1,
+    "status": "pending",
+    "tags": [],
+    "title": "Corrigir bug no filtro de busca",
+    "updated_at": "2026-12-19 14:31:48.742747",
+    "user_id": 1,
+    "user_name": "João Silva"
+   },
+   {
+    "category_id": 1,
+    "category_name": "Backend",
+    "created_at": "2026-12-19 14:31:48.742747",
+    "description": "Endpoints retornam todos os registros",
+    "due_date": "2026-12-29 14:31:48.741952",
+    "id": 5,
+    "overdue": false,
+    "priority": 3,
+    "status": "pending",
+    "tags": [],
+    "title": "Adicionar paginação na API",
+    "updated_at": "2026-12-19 14:31:48.742748",
+    "user_id": 1,
+    "user_name": "João Silva"
+   },
+   {
+    "category_id": 1,
+    "category_name": "Backend",
+    "created_at": "2026-12-19 14:31:48.742748",
+    "description": "Cobertura mínima de 80%",
+    "due_date": null,
+    "id": 6,
+    "overdue": false,
+    "priority": 2,
+    "status": "pending",
+    "tags": [],
+    "title": "Escrever testes unitários",
+    "updated_at": "2026-12-19 14:31:48.742749",
+    "user_id": 2,
+    "user_name": "Maria Santos"
+   },
+   {
+    "category_id": 1,
+    "category_name": "Backend",
+    "created_at": "2026-12-19 14:31:48.742749",
+    "description": "Gerar documentação automática",
+    "due_date": null,
+    "id": 7,
+    "overdue": false,
+    "priority": 4,
+    "status": "cancelled",
+    "tags": [],
+    "title": "Documentar API com Swagger",
+    "updated_at": "2026-12-19 14:31:48.742750",
+    "user_id": 3,
+    "user_name": "Pedro Oliveira"
+   },
+   {
+    "category_id": 1,
+    "category_name": "Backend",
+    "created_at": "2026-12-19 14:31:48.742750",
+    "description": "Melhorar organização dos models",
+    "due_date": null,
+    "id": 8,
+    "overdue": false,
+    "priority": 3,
+    "status": "in_progress",
+    "tags": [
+     "refactor",
+     "tech-debt"
+    ],
+    "title": "Refatorar models",
+    "updated_at": "2026-12-19 14:31:48.742751",
+    "user_id": 2,
+    "user_name": "Maria Santos"
+   },
+   {
+    "category_id": 3,
+    "category_name": "DevOps",
+    "created_at": "2026-12-19 14:31:48.742751",
+    "description": "Prometheus + Grafana",
+    "due_date": "2027-01-08 14:31:48.741960",
+    "id": 9,
+    "overdue": false,
+    "priority": 4,
+    "status": "pending",
+    "tags": [],
+    "title": "Configurar monitoramento",
+    "updated_at": "2026-12-19 14:31:48.742752",
+    "user_id": 3,
+    "user_name": "Pedro Oliveira"
+   },
+   {
+    "category_id": 1,
+    "category_name": "Backend",
+    "created_at": "2026-12-19 14:31:48.742752",
+    "description": "Usar marshmallow ou pydantic",
+    "due_date": null,
+    "id": 10,
+    "overdue": false,
+    "priority": 3,
+    "status": "pending",
+    "tags": [
+     "improvement",
+     "validation"
+    ],
+    "title": "Melhorar validações de input",
+    "updated_at": "2026-12-19 14:31:48.742753",
+    "user_id": 1,
+    "user_name": "João Silva"
+   }
+  ]
+ },
+ {
+  "name": "noauth",
+  "method": "GET",
+  "path": "/tasks/1",
+  "status": 200,
+  "body": {
+   "category_id": 1,
+   "created_at": "2026-12-19 14:31:48.742741",
+   "description": "Adicionar autenticação real com JWT",
+   "due_date": "2026-12-16 14:31:48.741206",
+   "id": 1,
+   "overdue": true,
+   "priority": 1,
+   "status": "in_progress",
+   "tags": [
+    "x",
+    "y"
+   ],
+   "title": "Implementar autenticação JWT",
+   "updated_at": "2026-12-19 14:31:49.367728",
+   "user_id": 1
+  }
+ },
+ {
+  "name": "noauth",
+  "method": "POST",
+  "path": "/tasks",
+  "status": 201,
+  "body": {
+   "category_id": null,
+   "created_at": "2026-12-19 14:31:49.449862",
+   "description": "",
+   "due_date": null,
+   "id": 11,
+   "priority": 3,
+   "status": "pending",
+   "tags": [],
+   "title": "Sem auth",
+   "updated_at": "2026-12-19 14:31:49.449864",
+   "user_id": null
+  }
+ },
+ {
+  "name": "noauth",
+  "method": "PUT",
+  "path": "/tasks/1",
+  "status": 200,
+  "body": {
+   "category_id": 1,
+   "created_at": "2026-12-19 14:31:48.742741",
+   "description": "Adicionar autenticação real com JWT",
+   "due_date": "2026-12-16 14:31:48.741206",
+   "id": 1,
+   "priority": 1,
+   "status": "done",
+   "tags": [
+    "x",
+    "y"
+   ],
+   "title": "Implementar autenticação JWT",
+   "updated_at": "2026-12-19 14:31:49.455342",
+   "user_id": 1
+  }
+ },
+ {
+  "name": "noauth",
+  "method": "DELETE",
+  "path": "/tasks/3",
+  "status": 200,
+  "body": {
+   "message": "Task deletada com sucesso"
+  }
+ },
+ {
+  "name": "noauth",
+  "method": "GET",
+  "path": "/tasks/search?q=a",
+  "status": 200,
+  "body": [
+   {
+    "category_id": 1,
+    "created_at": "2026-12-19 14:31:48.742741",
+    "description": "Adicionar autenticação real com JWT",
+    "due_date": "2026-12-16 14:31:48.741206",
+    "id": 1,
+    "priority": 1,
+    "status": "done",
+    "tags": [
+     "x",
+     "y"
+    ],
+    "title": "Implementar autenticação JWT",
+    "updated_at": "2026-12-19 14:31:49.455342",
+    "user_id": 1
+   },
+   {
+    "category_id": 2,
+    "created_at": "2026-12-19 14:31:48.742744",
+    "description": "Tela de login responsiva",
+    "due_date": "2026-12-24 14:31:48.741481",
+    "id": 2,
+    "priority": 2,
+    "status": "in_progress",
+    "tags": [],
+    "title": "Criar tela de login",
+    "updated_at": "2026-12-19 14:31:48.742744",
+    "user_id": 2
+   },
+   {
+    "category_id": 4,
+    "created_at": "2026-12-19 14:31:48.742746",
+    "description": "Filtro não funciona com caracteres especiais",
+    "due_date": "2026-12-18 14:31:48.741941",
+    "id": 4,
+    "priority": 1,
+    "status": "pending",
+    "tags": [],
+    "title": "Corrigir bug no filtro de busca",
+    "updated_at": "2026-12-19 14:31:48.742747",
+    "user_id": 1
+   },
+   {
+    "category_id": 1,
+    "created_at": "2026-12-19 14:31:48.742747",
+    "description": "Endpoints retornam todos os registros",
+    "due_date": "2026-12-29 14:31:48.741952",
+    "id": 5,
+    "priority": 3,
+    "status": "pending",
+    "tags": [],
+    "title": "Adicionar paginação na API",
+    "updated_at": "2026-12-19 14:31:48.742748",
+    "user_id": 1
+   },
+   {
+    "category_id": 1,
+    "created_at": "2026-12-19 14:31:48.742748",
+    "description": "Cobertura mínima de 80%",
+    "due_date": null,
+    "id": 6,
+    "priority": 2,
+    "status": "pending",
+    "tags": [],
+    "title": "Escrever testes unitários",
+    "updated_at": "2026-12-19 14:31:48.742749",
+    "user_id": 2
+   },
+   {
+    "category_id": 1,
+    "created_at": "2026-12-19 14:31:48.742749",
+    "description": "Gerar documentação automática",
+    "due_date": null,
+    "id": 7,
+    "priority": 4,
+    "status": "cancelled",
+    "tags": [],
+    "title": "Documentar API com Swagger",
+    "updated_at": "2026-12-19 14:31:48.742750",
+    "user_id": 3
+   },
+   {
+    "category_id": 1,
+    "created_at": "2026-12-19 14:31:48.742750",
+    "description": "Melhorar organização dos models",
+    "due_date": null,
+    "id": 8,
+    "priority": 3,
+    "status": "in_progress",
+    "tags": [
+     "refactor",
+     "tech-debt"
+    ],
+    "title": "Refatorar models",
+    "updated_at": "2026-12-19 14:31:48.742751",
+    "user_id": 2
+   },
+   {
+    "category_id": 3,
+    "created_at": "2026-12-19 14:31:48.742751",
+    "description": "Prometheus + Grafana",
+    "due_date": "2027-01-08 14:31:48.741960",
+    "id": 9,
+    "priority": 4,
+    "status": "pending",
+    "tags": [],
+    "title": "Configurar monitoramento",
+    "updated_at": "2026-12-19 14:31:48.742752",
+    "user_id": 3
+   },
+   {
+    "category_id": 1,
+    "created_at": "2026-12-19 14:31:48.742752",
+    "description": "Usar marshmallow ou pydantic",
+    "due_date": null,
+    "id": 10,
+    "priority": 3,
+    "status": "pending",
+    "tags": [
+     "improvement",
+     "validation"
+    ],
+    "title": "Melhorar validações de input",
+    "updated_at": "2026-12-19 14:31:48.742753",
+    "user_id": 1
+   },
+   {
+    "category_id": null,
+    "created_at": "2026-12-19 14:31:49.449862",
+    "description": "",
+    "due_date": null,
+    "id": 11,
+    "priority": 3,
+    "status": "pending",
+    "tags": [],
+    "title": "Sem auth",
+    "updated_at": "2026-12-19 14:31:49.449864",
+    "user_id": null
+   }
+  ]
+ },
+ {
+  "name": "noauth",
+  "method": "GET",
+  "path": "/tasks/stats",
+  "status": 200,
+  "body": {
+   "cancelled": 1,
+   "completion_rate": 10.0,
+   "done": 1,
+   "in_progress": 2,
+   "overdue": 1,
+   "pending": 6,
+   "total": 10
+  }
+ },
+ {
+  "name": "noauth",
+  "method": "GET",
+  "path": "/users",
+  "status": 200,
+  "body": [
+   {
+    "active": true,
+    "created_at": "2026-12-19 14:31:48.731661",
+    "email": "joao@email.com",
+    "id": 1,
+    "name": "João Silva",
+    "role": "admin",
+    "task_count": 4
+   },
+   {
+    "active": true,
+    "created_at": "2026-12-19 14:31:48.731663",
+    "email": "maria@email.com",
+    "id": 2,
+    "name": "Maria Santos",
+    "role": "user",
+    "task_count": 3
+   },
+   {
+    "active": true,
+    "created_at": "2026-12-19 14:31:48.731664",
+    "email": "pedro@email.com",
+    "id": 3,
+    "name": "Pedro Oliveira",
+    "role": "manager",
+    "task_count": 2
+   }
+  ]
+ },
+ {
+  "name": "noauth",
+  "method": "GET",
+  "path": "/users/1",
+  "status": 200,
+  "body": {
+   "active": true,
+   "created_at": "2026-12-19 14:31:48.731661",
+   "email": "joao@email.com",
+   "id": 1,
+   "name": "João Silva",
+   "password": "81dc9bdb52d04dc20036dbd8313ed055",
+   "role": "admin",
+   "tasks": [
+    {
+     "category_id": 1,
+     "created_at": "2026-12-19 14:31:48.742741",
+     "description": "Adicionar autenticação real com JWT",
+     "due_date": "2026-12-16 14:31:48.741206",
+     "id": 1,
+     "priority": 1,
+     "status": "done",
+     "tags": [
+      "x",
+      "y"
+     ],
+     "title": "Implementar autenticação JWT",
+     "updated_at": "2026-12-19 14:31:49.455342",
+     "user_id": 1
+    },
+    {
+     "category_id": 4,
+     "created_at": "2026-12-19 14:31:48.742746",
+     "description": "Filtro não funciona com caracteres especiais",
+     "due_date": "2026-12-18 14:31:48.741941",
+     "id": 4,
+     "priority": 1,
+     "status": "pending",
+     "tags": [],
+     "title": "Corrigir bug no filtro de busca",
+     "updated_at": "2026-12-19 14:31:48.742747",
+     "user_id": 1
+    },
+    {
+     "category_id": 1,
+     "created_at": "2026-12-19 14:31:48.742747",
+     "description": "Endpoints retornam todos os registros",
+     "due_date": "2026-12-29 14:31:48.741952",
+     "id": 5,
+     "priority": 3,
+     "status": "pending",
+     "tags": [],
+     "title": "Adicionar paginação na API",
+     "updated_at": "2026-12-19 14:31:48.742748",
+     "user_id": 1
+    },
+    {
+     "category_id": 1,
+     "created_at": "2026-12-19 14:31:48.742752",
+     "description": "Usar marshmallow ou pydantic",
+     "due_date": null,
+     "id": 10,
+     "priority": 3,
+     "status": "pending",
+     "tags": [
+      "improvement",
+      "validation"
+     ],
+     "title": "Melhorar validações de input",
+     "updated_at": "2026-12-19 14:31:48.742753",
+     "user_id": 1
+    }
+   ]
+  }
+ },
+ {
+  "name": "noauth",
+  "method": "PUT",
+  "path": "/users/1",
+  "status": 200,
+  "body": {
+   "active": true,
+   "created_at": "2026-12-19 14:31:48.731661",
+   "email": "joao@email.com",
+   "id": 1,
+   "name": "X",
+   "password": "81dc9bdb52d04dc20036dbd8313ed055",
+   "role": "admin"
+  }
+ },
+ {
+  "name": "noauth",
+  "method": "DELETE",
+  "path": "/users/3",
+  "status": 200,
+  "body": {
+   "message": "Usuário deletado com sucesso"
+  }
+ },
+ {
+  "name": "noauth",
+  "method": "GET",
+  "path": "/users/1/tasks",
+  "status": 200,
+  "body": [
+   {
+    "created_at": "2026-12-19 14:31:48.742741",
+    "description": "Adicionar autenticação real com JWT",
+    "due_date": "2026-12-16 14:31:48.741206",
+    "id": 1,
+    "overdue": false,
+    "priority": 1,
+    "status": "done",
+    "title": "Implementar autenticação JWT"
+   },
+   {
+    "created_at": "2026-12-19 14:31:48.742746",
+    "description": "Filtro não funciona com caracteres especiais",
+    "due_date": "2026-12-18 14:31:48.741941",
+    "id": 4,
+    "overdue": true,
+    "priority": 1,
+    "status": "pending",
+    "title": "Corrigir bug no filtro de busca"
+   },
+   {
+    "created_at": "2026-12-19 14:31:48.742747",
+    "description": "Endpoints retornam todos os registros",
+    "due_date": "2026-12-29 14:31:48.741952",
+    "id": 5,
+    "overdue": false,
+    "priority": 3,
+    "status": "pending",
+    "title": "Adicionar paginação na API"
+   },
+   {
+    "created_at": "2026-12-19 14:31:48.742752",
+    "description": "Usar marshmallow ou pydantic",
+    "due_date": null,
+    "id": 10,
+    "overdue": false,
+    "priority": 3,
+    "status": "pending",
+    "title": "Melhorar validações de input"
+   }
+  ]
+ },
+ {
+  "name": "noauth",
+  "method": "GET",
+  "path": "/reports/summary",
+  "status": 200,
+  "body": {
+   "generated_at": "2026-12-19 14:31:49.486250",
+   "overdue": {
+    "count": 1,
+    "tasks": [
+     {
+      "days_overdue": 1,
+      "due_date": "2026-12-18 14:31:48.741941",
+      "id": 4,
+      "title": "Corrigir bug no filtro de busca"
+     }
+    ]
+   },
+   "overview": {
+    "total_categories": 4,
+    "total_tasks": 8,
+    "total_users": 2
+   },
+   "recent_activity": {
+    "tasks_completed_last_7_days": 1,
+    "tasks_created_last_7_days": 8
+   },
+   "tasks_by_priority": {
+    "critical": 2,
+    "high": 2,
+    "low": 0,
+    "medium": 4,
+    "minimal": 0
+   },
+   "tasks_by_status": {
+    "cancelled": 0,
+    "done": 1,
+    "in_progress": 2,
+    "pending": 5
+   },
+   "user_productivity": [
+    {
+     "completed_tasks": 1,
+     "completion_rate": 25.0,
+     "total_tasks": 4,
+     "user_id": 1,
+     "user_name": "X"
+    },
+    {
+     "completed_tasks": 0,
+     "completion_rate": 0.0,
+     "total_tasks": 3,
+     "user_id": 2,
+     "user_name": "Maria Santos"
+    }
+   ]
+  }
+ },
+ {
+  "name": "noauth",
+  "method": "GET",
+  "path": "/reports/user/1",
+  "status": 200,
+  "body": {
+   "statistics": {
+    "cancelled": 0,
+    "completion_rate": 25.0,
+    "done": 1,
+    "high_priority": 2,
+    "in_progress": 0,
+    "overdue": 1,
+    "pending": 3,
+    "total_tasks": 4
+   },
+   "user": {
+    "email": "joao@email.com",
+    "id": 1,
+    "name": "X"
+   }
+  }
+ },
+ {
+  "name": "noauth",
+  "method": "GET",
+  "path": "/categories",
+  "status": 200,
+  "body": [
+   {
+    "color": "#3498db",
+    "created_at": "2026-12-19 14:31:48.736067",
+    "description": "Tarefas de backend",
+    "id": 1,
+    "name": "Backend",
+    "task_count": 5
+   },
+   {
+    "color": "#2ecc71",
+    "created_at": "2026-12-19 14:31:48.736069",
+    "description": "Tarefas de frontend",
+    "id": 2,
+    "name": "Frontend",
+    "task_count": 1
+   },
+   {
+    "color": "#e74c3c",
+    "created_at": "2026-12-19 14:31:48.736069",
+    "description": "Tarefas de infraestrutura",
+    "id": 3,
+    "name": "DevOps",
+    "task_count": 0
+   },
+   {
+    "color": "#e67e22",
+    "created_at": "2026-12-19 14:31:48.736070",
+    "description": "Correção de bugs",
+    "id": 4,
+    "name": "Bug",
+    "task_count": 1
+   }
+  ]
+ },
+ {
+  "name": "noauth",
+  "method": "POST",
+  "path": "/categories",
+  "status": 201,
+  "body": {
+   "color": "#000000",
+   "created_at": "2026-12-19 14:31:49.490358",
+   "description": "",
+   "id": 5,
+   "name": "Anon"
+  }
+ },
+ {
+  "name": "noauth",
+  "method": "PUT",
+  "path": "/categories/1",
+  "status": 200,
+  "body": {
+   "color": "#3498db",
+   "created_at": "2026-12-19 14:31:48.736067",
+   "description": "Tarefas de backend",
+   "id": 1,
+   "name": "Anon"
+  }
+ },
+ {
+  "name": "noauth",
+  "method": "DELETE",
+  "path": "/categories/4",
+  "status": 200,
+  "body": {
+   "message": "Categoria deletada"
   }
  }
 ]
-==================== Cenários de Impact ====================
-[
- {
-  "id": "F-01",
-  "scenario": "PUT /users/1 {password:hack123} anônimo, depois login admin com hack123",
-  "result": "PUT 200; login com hack123 200; login com 1234 401"
- },
- {
-  "id": "F-01",
-  "scenario": "POST /users {role:admin} anônimo",
-  "result": "201; role no banco=admin"
- },
- {
-  "id": "F-01",
-  "scenario": "PUT /users/2 {role:admin} anônimo e pelo próprio dono (maria)",
-  "result": "anônimo 200; dono 200; role no banco=admin"
- },
- {
-  "id": "F-01",
-  "scenario": "DELETE /users/2 anônimo",
-  "result": "200; users id=2: 0; tasks de 2: 0"
- },
- {
-  "id": "F-02",
-  "scenario": "GET /users/1 anônimo expõe hash; GET autenticado e login sem 'password'",
-  "result": "anônimo 200 password=True; admin 200 password=True; login.user password=True"
- },
- {
-  "id": "F-03",
-  "scenario": "dois usuários com a mesma senha; formato do hash do admin",
-  "result": "hashes iguais=True; admin hash=81dc9bdb52d04dc20036... (len 32)"
- },
- {
-  "id": "F-04",
-  "scenario": "POST /tasks {priority:'x'} expõe Werkzeug debugger",
-  "result": "500; debugger=True; json=False"
- },
- {
-  "id": "F-06",
-  "scenario": "GET /users anônimo lista e-mails",
-  "result": "200; emails=3"
- },
- {
-  "id": "F-06",
-  "scenario": "GET /reports/summary e /reports/user/1 anônimos",
-  "result": "200 / 200"
- },
- {
-  "id": "F-06",
-  "scenario": "DELETE /tasks/1 e /categories/1 anônimos",
-  "result": "200 / 200; task1=0 cat1=0"
- },
- {
-  "id": "F-06",
-  "scenario": "token forjado 'fake-jwt-token-1' em GET /users",
-  "result": "200"
- },
- {
-  "id": "F-06",
-  "scenario": "usuário comum (maria) em GET /users/1, DELETE /tasks/1 (de joao), POST /categories, GET /reports/summary",
-  "result": "200 / 200 / 201 / 200"
- }
-]
-==================== F-08 (estrutural) ====================
-module-level app: True | uri com DATABASE_URL=memory -> sqlite:///tasks.db | create_app: False
+==================== Cenários de Impact (CRITICAL/HIGH) ====================
+{
+ "F-01e anon GET /users/1": "200, password no corpo=True",
+ "F-01b anon POST /users role=admin": "201, contas admin eve no banco=1",
+ "F-01c anon PUT /users/2 role=admin": "200, role no banco=admin",
+ "F-01c' token da maria PUT /users/2 role=admin": "200, role no banco=admin",
+ "F-01d anon DELETE /users/3": "200, usuario 3 existe=0",
+ "F-02a GET /users/1 (admin)": "200, password no corpo=True",
+ "F-02b POST /login": "200, user.password no corpo=True",
+ "F-03 hash no banco (joao)": "81dc9bdb52d04dc20036dbd8313ed055",
+ "F-04b POST /tasks priority=alta": "500, traceback/debugger na resposta=True",
+ "F-06a anon GET /tasks": "200, itens=7",
+ "F-06b anon GET /users": "200, itens=3",
+ "F-06c anon PUT /tasks/1 status=done": "200, status no banco=done",
+ "F-06c' token da maria PUT /tasks/1 (task do joao)": "200, status no banco=cancelled",
+ "F-06d anon DELETE /tasks/2": "200, task 2 existe=0",
+ "F-06e anon DELETE /categories/1": "200, categoria 1 existe=0, tasks com category_id=1=0",
+ "F-06e' token da maria DELETE /categories/2": "200, categoria 2 existe=0",
+ "F-06f anon GET /reports/summary": "200",
+ "F-06g token forjado fake-jwt-token-1 GET /tasks": "200",
+ "F-01a anon PUT /users/1 password + login": "PUT 200, login com senha nova 200, login com senha original 401"
+}
+==================== Verificações estruturais ====================
+## F-04c segredos literais
+seed.py:19:        u1.set_password('1234')
+seed.py:26:        u2.set_password('abcd')
+seed.py:33:        u3.set_password('pass')
+app.py:13:app.config['SECRET_KEY'] = 'super-secret-key-123'
+services/notification_service.py:10:        self.email_password = 'senha123'
+## F-04a login seed joao/1234
+200 admin
+## F-04b debugger log
+9: * Debugger is active!
+## F-05 rotas de categoria em report_routes.py
+157:@report_bp.route('/categories', methods=['GET'])
+167:@report_bp.route('/categories', methods=['POST'])
+190:@report_bp.route('/categories/<int:cat_id>', methods=['PUT'])
+211:@report_bp.route('/categories/<int:cat_id>', methods=['DELETE'])
+## F-07 acesso a dados/regra nas rotas
+routes/__init__.py:0
+routes/report_routes.py:31
+routes/task_routes.py:25
+routes/user_routes.py:20
+ls: cannot access 'controllers': No such file or directory
+## F-08 create_app
+ImportError: cannot import name 'create_app' from 'app' (/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/app.py)
+
+==================== Log do servidor ====================
+ * Serving Flask app 'app'
+ * Debug mode: on
+[31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://172.27.133.142:5000
+[33mPress CTRL+C to quit[0m
+ * Restarting with stat
+ * Debugger is active!
+ * Debugger PIN: 441-775-716
+127.0.0.1 - - [19/Dec/2026 11:31:49] "GET /health HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "POST /login HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "GET /health HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "POST /login HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "[31m[1mPOST /login HTTP/1.1[0m" 401 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "[31m[1mPOST /login HTTP/1.1[0m" 400 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "GET /tasks HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "GET /tasks/1 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "[33mGET /tasks/999 HTTP/1.1[0m" 404 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "GET /tasks/search?q=API HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "GET /tasks/search?status=pending&user_id=1 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "[35m[1mGET /tasks/search?priority=x HTTP/1.1[0m" 500 -
+Traceback (most recent call last):
+  File "/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/.venv/lib/python3.12/site-packages/flask/app.py", line 1478, in __call__
+    return self.wsgi_app(environ, start_response)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/.venv/lib/python3.12/site-packages/flask/app.py", line 1458, in wsgi_app
+    response = self.handle_exception(e)
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/.venv/lib/python3.12/site-packages/flask_cors/extension.py", line 176, in wrapped_function
+    return cors_after_request(app.make_response(f(*args, **kwargs)))
+                                                ^^^^^^^^^^^^^^^^^^^^
+  File "/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/.venv/lib/python3.12/site-packages/flask/app.py", line 1455, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/.venv/lib/python3.12/site-packages/flask/app.py", line 869, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/.venv/lib/python3.12/site-packages/flask_cors/extension.py", line 176, in wrapped_function
+    return cors_after_request(app.make_response(f(*args, **kwargs)))
+                                                ^^^^^^^^^^^^^^^^^^^^
+  File "/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/.venv/lib/python3.12/site-packages/flask/app.py", line 867, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/.venv/lib/python3.12/site-packages/flask/app.py", line 852, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/routes/task_routes.py", line 261, in search_tasks
+    tasks = tasks.filter(Task.priority == int(priority))
+                                          ^^^^^^^^^^^^^^
+ValueError: invalid literal for int() with base 10: 'x'
+127.0.0.1 - - [19/Dec/2026 11:31:49] "GET /tasks/stats HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "[35m[1mPOST /tasks HTTP/1.1[0m" 201 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "[31m[1mPOST /tasks HTTP/1.1[0m" 400 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "[35m[1mPOST /tasks HTTP/1.1[0m" 500 -
+Traceback (most recent call last):
+  File "/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/.venv/lib/python3.12/site-packages/flask/app.py", line 1478, in __call__
+    return self.wsgi_app(environ, start_response)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/.venv/lib/python3.12/site-packages/flask/app.py", line 1458, in wsgi_app
+    response = self.handle_exception(e)
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/.venv/lib/python3.12/site-packages/flask_cors/extension.py", line 176, in wrapped_function
+    return cors_after_request(app.make_response(f(*args, **kwargs)))
+                                                ^^^^^^^^^^^^^^^^^^^^
+  File "/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/.venv/lib/python3.12/site-packages/flask/app.py", line 1455, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/.venv/lib/python3.12/site-packages/flask/app.py", line 869, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/.venv/lib/python3.12/site-packages/flask_cors/extension.py", line 176, in wrapped_function
+    return cors_after_request(app.make_response(f(*args, **kwargs)))
+                                                ^^^^^^^^^^^^^^^^^^^^
+  File "/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/.venv/lib/python3.12/site-packages/flask/app.py", line 867, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/.venv/lib/python3.12/site-packages/flask/app.py", line 852, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/routes/task_routes.py", line 113, in create_task
+    if priority < 1 or priority > 5:
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: '<' not supported between instances of 'str' and 'int'
+127.0.0.1 - - [19/Dec/2026 11:31:49] "[33mPOST /tasks HTTP/1.1[0m" 404 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "PUT /tasks/1 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "[31m[1mPUT /tasks/1 HTTP/1.1[0m" 400 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "[33mPUT /tasks/999 HTTP/1.1[0m" 404 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "GET /users HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "GET /users/2 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "[33mGET /users/999 HTTP/1.1[0m" 404 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "[35m[1mPOST /users HTTP/1.1[0m" 201 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "[31m[1mPOST /users HTTP/1.1[0m" 409 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "[31m[1mPOST /users HTTP/1.1[0m" 400 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "[31m[1mPOST /users HTTP/1.1[0m" 400 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "PUT /users/4 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "[31m[1mPUT /users/4 HTTP/1.1[0m" 400 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "GET /users/1/tasks HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "[33mGET /users/999/tasks HTTP/1.1[0m" 404 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "GET /reports/summary HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "GET /reports/user/1 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "[33mGET /reports/user/999 HTTP/1.1[0m" 404 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "GET /categories HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "[35m[1mPOST /categories HTTP/1.1[0m" 201 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "[31m[1mPOST /categories HTTP/1.1[0m" 400 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "PUT /categories/5 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "[33mPUT /categories/999 HTTP/1.1[0m" 404 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "DELETE /categories/5 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "[33mDELETE /categories/999 HTTP/1.1[0m" 404 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "DELETE /tasks/11 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "[33mDELETE /tasks/999 HTTP/1.1[0m" 404 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "DELETE /users/4 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "[33mDELETE /users/999 HTTP/1.1[0m" 404 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "GET /tasks HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "GET /tasks/1 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "[35m[1mPOST /tasks HTTP/1.1[0m" 201 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "PUT /tasks/1 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "DELETE /tasks/3 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "GET /tasks/search?q=a HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "GET /tasks/stats HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "GET /users HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "GET /users/1 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "PUT /users/1 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "DELETE /users/3 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "GET /users/1/tasks HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "GET /reports/summary HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "GET /reports/user/1 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "GET /categories HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "[35m[1mPOST /categories HTTP/1.1[0m" 201 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "PUT /categories/1 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:49] "DELETE /categories/4 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:52] "POST /login HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:52] "POST /login HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:52] "GET /users/1 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:52] "[35m[1mPOST /users HTTP/1.1[0m" 201 -
+127.0.0.1 - - [19/Dec/2026 11:31:52] "PUT /users/2 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:52] "PUT /users/2 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:52] "DELETE /users/3 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:52] "GET /users/1 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:52] "POST /login HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:52] "[35m[1mPOST /tasks HTTP/1.1[0m" 500 -
+Traceback (most recent call last):
+  File "/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/.venv/lib/python3.12/site-packages/flask/app.py", line 1478, in __call__
+    return self.wsgi_app(environ, start_response)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/.venv/lib/python3.12/site-packages/flask/app.py", line 1458, in wsgi_app
+    response = self.handle_exception(e)
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/.venv/lib/python3.12/site-packages/flask_cors/extension.py", line 176, in wrapped_function
+    return cors_after_request(app.make_response(f(*args, **kwargs)))
+                                                ^^^^^^^^^^^^^^^^^^^^
+  File "/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/.venv/lib/python3.12/site-packages/flask/app.py", line 1455, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/.venv/lib/python3.12/site-packages/flask/app.py", line 869, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/.venv/lib/python3.12/site-packages/flask_cors/extension.py", line 176, in wrapped_function
+    return cors_after_request(app.make_response(f(*args, **kwargs)))
+                                                ^^^^^^^^^^^^^^^^^^^^
+  File "/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/.venv/lib/python3.12/site-packages/flask/app.py", line 867, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/.venv/lib/python3.12/site-packages/flask/app.py", line 852, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/taisso/projetos/fullcycle/desafios/mba-ia-refactor-projects-skill/task-manager-api/routes/task_routes.py", line 113, in create_task
+    if priority < 1 or priority > 5:
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: '<' not supported between instances of 'str' and 'int'
+127.0.0.1 - - [19/Dec/2026 11:31:52] "GET /tasks HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:52] "GET /users HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:52] "PUT /tasks/1 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:52] "PUT /tasks/1 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:52] "DELETE /tasks/2 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:52] "DELETE /categories/1 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:52] "DELETE /categories/2 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:52] "GET /reports/summary HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:52] "GET /tasks HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:52] "PUT /users/1 HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:52] "POST /login HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:31:52] "[31m[1mPOST /login HTTP/1.1[0m" 401 -
+Task criada: 11 - Nova task
+Task atualizada: 1
+Usuário criado: 4 - Ana
+Task deletada: 11
+Usuário deletado: 4
+Task criada: 11 - Sem auth
+Task atualizada: 1
+Task deletada: 3
+Usuário deletado: 3
+Usuário criado: 4 - Eve
+Usuário deletado: 3
+Task atualizada: 1
+Task atualizada: 1
+Task deletada: 2

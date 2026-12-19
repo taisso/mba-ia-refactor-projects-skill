@@ -1,0 +1,46 @@
+# check_project3.py — 2026-12-19 11:41:15 — dir temporário <tmp>
+OK   [P3] anônimo PUT /users/<admin> {password}: got 401, expected 401
+OK   [P3] login com senha 'hacked99' recusado: got 401, expected 401
+OK   [P3] admin ainda loga com a senha original: got 200, expected 200
+OK   [P3] Maria PUT /users/<admin> {password} (outra conta): got 403, expected 403
+OK   [P3] Maria PUT /users/<própria> {role: admin}: got 403, expected 403
+OK   [P3] Maria PUT /users/<própria> {name}: got 200, expected 200
+OK   [P3] anônimo POST /users {role: admin} negado (401/403): got True, expected True
+OK   [P3] Maria POST /users {role: admin}: got 403, expected 403
+OK   [P3] nenhuma conta x@email.com criada: got False, expected False
+OK   [P3] Maria DELETE /tasks/<task do admin>: got 403, expected 403
+OK   [P3] anônimo GET /tasks: got 401, expected 401
+OK   [P3] anônimo GET /reports/summary: got 401, expected 401
+OK   [P3] Maria POST /categories: got 403, expected 403
+OK   [P3] Maria GET /reports/user/<admin> (outro usuário): got 403, expected 403
+OK   [P3] Maria GET /users/<própria>/tasks: got 200, expected 200
+OK   [P3] Maria recebe exatamente as próprias tasks (conferido no banco): got {8, 2, 6}, expected {8, 2, 6}
+OK   [P3] Maria GET /users/<admin>/tasks (outro usuário): got 403, expected 403
+OK   [P3] admin GET /tasks (listagem global): got 200, expected 200
+OK   [P3] Maria GET /tasks (listagem global é admin): got 403, expected 403
+OK   [P3] Maria GET /reports/summary: got 403, expected 403
+OK   [P3] Pedro DELETE /users/<maria> (outra conta): got 403, expected 403
+OK   [P3] Maria PUT /tasks/<task do admin> {status}: got 403, expected 403
+OK   [P3] Maria GET /users (lista admin): got 403, expected 403
+OK   [P3] resposta do login sem password: got False, expected False
+OK   [P3] anônimo DELETE /users/<maria>: got 401, expected 401
+OK   [P3] token falso fake-jwt-token-1: got 401, expected 401
+OK   [P3] admin troca senha da Maria: got 200, expected 200
+OK   [P3] Maria loga com a nova senha: got 200, expected 200
+OK   [P3] SMTP sem TLS: POST /tasks com user_id (Maria): got 201, expected 201
+OK   [P3] SMTP sem TLS: PUT /tasks/<id> reatribui (Pedro): got 200, expected 200
+OK   [P3] SMTP sem TLS: task gravada uma vez: got 1, expected 1
+OK   [P3] SMTP sem TLS: e-mails recebidos pelo fake: got 2, expected 2
+OK   [P3] SMTP sem TLS: assunto decodificado (Maria): got 'Nova task atribuída: Revisão de código', expected 'Nova task atribuída: Revisão de código'
+OK   [P3] SMTP sem TLS: corpo começa com 'Olá Maria Santos,': got 'Olá Maria Santos,', expected 'Olá Maria Santos,'
+OK   [P3] SMTP sem TLS: remetente vem de SMTP_FROM: got 'Task Manager <noreply@localhost>', expected 'Task Manager <noreply@localhost>'
+OK   [P3] SMTP sem TLS: e-mail da reatribuição para Pedro: got True, expected True
+OK   [P3] SMTP STARTTLS: POST /tasks com user_id: got 201, expected 201
+OK   [P3] SMTP STARTTLS: e-mail recebido com assunto decodificado: got ['Nova task atribuída: Revisão de código'], expected ['Nova task atribuída: Revisão de código']
+OK   [P3] SMTP fora do ar: POST /tasks com user_id: got 201, expected 201
+OK   [P3] SMTP fora do ar: PUT /tasks/<id> reatribui: got 200, expected 200
+OK   [P3] SMTP fora do ar: task gravada uma vez: got 1, expected 1
+OK   [P3] SMTP fora do ar: falha registrada no log: got True, expected True
+OK   [P3] SMTP não configurado: POST /tasks com user_id: got 201, expected 201
+OK   [P3] SMTP não configurado: task gravada uma vez: got 1, expected 1
+# 44/44 checks OK
